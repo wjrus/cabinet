@@ -1,0 +1,39 @@
+.audio-section, .audio-list, .audio-entry, .audio-form {
+  display: grid;
+  gap: 1rem;
+}
+
+.audio-entry {
+  gap: .75rem;
+}
+
+.audio-section h2, .audio-section h3, .audio-section p {
+  margin: 0;
+}
+
+.audio-entry audio {
+  width: min(100%, 36rem);
+}
+
+.audio-form {
+  justify-items: start;
+}
+
+.audio-form input[type="file"] {
+  max-width: 100%;
+}
+
+.audio-check, .audio-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .75rem;
+}
+
+.audio-file-details {
+  overflow-wrap: anywhere;
+}
+
+.audio-upload {
+  margin-top: .5rem;
+}

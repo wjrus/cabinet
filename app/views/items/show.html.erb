@@ -1,0 +1,47 @@
+<% use_title @item.title %>
+<div class="shell detail-page">
+  <nav aria-label="Breadcrumb" class="breadcrumbs"><%= link_to "Collections", root_path %><%= link_to @collection.name, collection_path(@collection.slug) %></nav>
+  <div class="detail-columns">
+    <header class="detail-intro">
+      <p class="eyebrow"><%= preset_label(@collection) %></p>
+      <h1><%= @item.title %></h1>
+      <% if @item.creator.present? %><p class="detail-creator"><%= @item.creator %></p><% end %>
+    </header>
+
+    <div class="sleeve-gallery">
+      <% if @item.cover.attached? %>
+        <figure><%= image_tag cover_asset_path(@item, size: :detail), alt: "Front cover of #{@item.title}", decoding: "async" %></figure>
+      <% elsif !@item.back_cover.attached? %>
+        <div class="detail-empty-image"><%= cover_thumbnail(@item) %></div>
+      <% end %>
+      <% if @item.back_cover.attached? %>
+        <figure>
+          <%= image_tag cover_asset_path(@item, size: :detail, side: :back), alt: "Back cover of #{@item.title}", loading: "lazy", decoding: "async" %>
+          <figcaption>Back cover</figcaption>
+        </figure>
+      <% end %>
+    </div>
+
+    <article class="detail-notes">
+      <% details = [["Format", @item.format], ["Year", @item.year], ["Barcode", @item.barcode]] %>
+      <% @collection.field_definitions.each { |field| details << [field.fetch("label"), @item.field_values[field.fetch("key")]] } %>
+      <% if details.any? { |_, value| value.present? } %>
+        <dl class="item-details">
+          <% details.each do |label, value| %>
+            <% if value.present? %><div><dt><%= label %></dt><dd><%= value %></dd></div><% end %>
+          <% end %>
+        </dl>
+      <% end %>
+
+      <% if @item.description.present? %><p class="long-text detail-description"><%= @item.description %></p><% end %>
+      <% if (url = @item.source_link) %><p><%= link_to "View source record", url.to_s, rel: "noopener noreferrer" %></p><% end %>
+      <% if @item.tracks.any? %>
+        <section class="tracklist" aria-labelledby="tracklist-heading">
+          <h2 id="tracklist-heading">Tracklist</h2>
+          <ol role="list"><% @item.tracks.each do |track| %><li><%= track %></li><% end %></ol>
+        </section>
+      <% end %>
+      <%= render "items/audio_player", item: @item %>
+    </article>
+  </div>
+</div>

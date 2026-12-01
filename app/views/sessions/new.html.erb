@@ -1,0 +1,18 @@
+<% use_title "Sign in" %>
+<div class="shell auth-page">
+  <section class="form-panel auth-panel">
+    <h1>Sign in</h1>
+    <p>Manage collections and catalog items.</p>
+    <%= form_with url: session_path, class: "editor-form" do |form| %>
+      <div class="field">
+        <%= form.label :email, "Email" %>
+        <%= form.email_field :email, required: true, autocomplete: "username", maxlength: 254, value: params[:email] %>
+      </div>
+      <div class="field">
+        <%= form.label :password %>
+        <%= form.password_field :password, required: true, autocomplete: "current-password" %>
+      </div>
+      <%= form.submit "Sign in", class: "button primary" %>
+    <% end %>
+  </section>
+</div>

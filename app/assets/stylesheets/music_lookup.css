@@ -1,0 +1,67 @@
+.music-lookup p {
+  margin-block: 0.5rem 0.75rem;
+}
+
+.lookup-status:empty {
+  margin-block: 0;
+}
+
+.lookup-options:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-block: 0.75rem;
+}
+
+.lookup-results {
+  margin-block: 0.75rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lookup-results li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding-block: 0.75rem;
+  border-block-start: 1px solid currentColor;
+}
+
+.lookup-results li div {
+  flex: 1 1 12rem;
+  overflow-wrap: anywhere;
+}
+
+.lookup-results li p {
+  margin-block: 0.25rem 0;
+}
+
+.barcode-scanner {
+  margin-block: 0.5rem 0;
+}
+
+.barcode-preview {
+  position: relative;
+  max-width: 32rem;
+  overflow: hidden;
+  border-radius: 0.5rem;
+  margin-block: 0.5rem;
+  background: #151519;
+}
+
+.barcode-preview video {
+  display: block;
+  width: 100%;
+}
+
+.barcode-preview::after {
+  position: absolute;
+  inset: 30% 6%;
+  border: 2px solid #fff;
+  border-radius: 0.25rem;
+  box-shadow: 0 0 0 100vmax rgb(0 0 0 / 30%);
+  content: "";
+  pointer-events: none;
+}

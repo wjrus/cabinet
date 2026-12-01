@@ -1,0 +1,67 @@
+<% lookup_data = collection.vinyl? ? { controller: "music-lookup", music_lookup_url_value: admin_music_lookup_path } : {} %>
+<%= form_with model: [:admin, collection, item], class: "editor-form", data: lookup_data do |form| %>
+  <%= render "shared/errors", record: item %>
+  <%= render "photos", form: form, item: item, collection: collection if collection.vinyl? %>
+  <% if collection.vinyl? %>
+    <%= render "admin/music_lookups/lookup" %>
+  <% end %>
+  <section class="form-panel form-section" aria-labelledby="item-details-heading">
+    <h2 id="item-details-heading">Item details</h2>
+    <div class="form-grid">
+      <div class="field">
+        <%= form.label :title %>
+        <%= form.text_field :title, required: true, maxlength: 240 %>
+      </div>
+      <div class="field">
+        <%= form.label :creator, collection.vinyl? ? "Artist" : collection.books? ? "Author" : "Creator" %>
+        <%= form.text_field :creator, maxlength: 160 %>
+      </div>
+      <div class="field">
+        <%= form.label :format %>
+        <%= form.text_field :format, maxlength: 160, placeholder: ("e.g. 12″ LP or 7″ single" if collection.vinyl?) %>
+      </div>
+      <div class="field">
+        <%= form.label :year %>
+        <%= form.number_field :year, min: 1, max: 9_999 %>
+      </div>
+      <div class="field">
+        <%= form.label :barcode %>
+        <%= form.text_field :barcode, maxlength: 60, inputmode: "numeric" %>
+        <%= render "admin/music_lookups/scanner" %>
+      </div>
+      <div class="field">
+        <%= form.label :source_url, "Source URL" %>
+        <%= form.url_field :source_url, maxlength: 500, placeholder: "https://" %>
+      </div>
+      <% collection.field_definitions.each do |field| %>
+        <% key = field.fetch("key") %>
+        <div class="field">
+          <%= label_tag "item_field_values_#{key}", field.fetch("label") %>
+          <%= text_field_tag "item[field_values][#{key}]", item.field_values[key], id: "item_field_values_#{key}", maxlength: 500 %>
+        </div>
+      <% end %>
+    </div>
+    <div class="field">
+      <%= form.label :description, "Description" %>
+      <%= form.text_area :description, rows: 4, maxlength: 10_000 %>
+    </div>
+    <% if collection.vinyl? || item.tracklist.present? %>
+      <div class="field">
+        <%= form.label :tracklist %>
+        <%= form.text_area :tracklist, rows: 7, maxlength: 10_000, aria: { describedby: "tracklist-help" } %>
+        <p class="field-help" id="tracklist-help">Enter one track per line in playing order. Include side and track numbers where useful.</p>
+      </div>
+    <% end %>
+    <div class="field">
+      <%= form.label :private_notes %>
+      <%= form.text_area :private_notes, rows: 3, maxlength: 10_000 %>
+    </div>
+  </section>
+
+  <%= render "photos", form: form, item: item, collection: collection unless collection.vinyl? %>
+
+  <div class="actions">
+    <%= form.submit item.persisted? ? "Save changes" : "Add item", class: "button primary" %>
+    <%= link_to "Back to collection", admin_collection_path(collection), class: "button" %>
+  </div>
+<% end %>

@@ -1,0 +1,11 @@
+<section class="form-panel form-section" aria-labelledby="photos-heading">
+  <h2 id="photos-heading">Photos</h2>
+  <%= render "cover_input", form: form, item: item, square: collection.vinyl? %>
+  <% if item.persisted? && item.cover.attached? %>
+    <label class="check-line"><%= form.check_box :remove_cover, {}, "1", "0" %> Remove front cover</label>
+  <% end %>
+  <%= render "cover_input", form: form, item: item, attachment: :back_cover, square: collection.vinyl? %>
+  <% if item.persisted? && item.back_cover.attached? %>
+    <label class="check-line"><%= form.check_box :remove_back_cover, {}, "1", "0" %> Remove back cover</label>
+  <% end %>
+</section>

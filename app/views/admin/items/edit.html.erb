@@ -1,0 +1,18 @@
+<% use_title "Edit #{@item.title}" %>
+<div class="shell editor-page">
+  <header class="page-intro admin-intro">
+    <div>
+      <nav aria-label="Breadcrumb" class="breadcrumbs"><%= link_to "Catalog", admin_root_path %><%= link_to @collection.name, admin_collection_path(@collection) %></nav>
+      <h1><%= @item.title %></h1>
+    </div>
+    <% if @collection.visibility_public? %><%= link_to "View public item", collection_item_path(@collection.slug, @item), class: "button" %><% end %>
+  </header>
+  <%= render "form", item: @item, collection: @collection %>
+  <%= render "admin/audio_files/manager", item: @item %>
+  <section class="danger-zone">
+    <h2>Delete this item</h2>
+    <p>This permanently deletes its photos and audio.</p>
+    <%= button_to "Delete item", admin_collection_item_path(@collection, @item), method: :delete, class: "button danger",
+      form: { data: { turbo_confirm: "Permanently delete this item?" } } %>
+  </section>
+</div>

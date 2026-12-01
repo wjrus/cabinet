@@ -1,0 +1,29 @@
+<% use_title "Collections" %>
+<div class="shelf-hero">
+  <div class="shell shelf-hero-inner">
+    <div>
+      <h1>Collections</h1>
+    </div>
+    <div class="shelf-pattern" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+  </div>
+</div>
+<section class="shell content-section" aria-label="Collections">
+  <% if @collections.any? %>
+    <div class="collection-grid">
+      <% @collections.each do |collection| %>
+        <%= render "shared/collection_card", collection: collection, destination: collection_path(collection.slug), admin: false %>
+      <% end %>
+    </div>
+  <% else %>
+    <div class="empty-state">
+      <h2>No published collections yet</h2>
+      <% if current_admin %>
+        <p>Choose a collection in the admin workspace to make it available here.</p>
+        <%= link_to "Open admin", admin_root_path, class: "button primary" %>
+      <% else %>
+        <p>Public collections will appear here once they’re published.</p>
+        <%= link_to "Sign in to manage collections", new_session_path, class: "button" %>
+      <% end %>
+    </div>
+  <% end %>
+</section>

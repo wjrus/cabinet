@@ -1,0 +1,13 @@
+<div class="barcode-scanner"
+     data-controller="barcode"
+     data-barcode-library-url-value="<%= asset_path("zxing/library-0.23.0.min.js") %>"
+     data-action="turbo:before-cache@document->barcode#stop visibilitychange@document->barcode#visibilityChanged">
+  <button type="button" class="button button-secondary" hidden data-barcode-target="startButton" data-action="barcode#start">Scan barcode</button>
+  <div class="barcode-camera" hidden data-barcode-target="camera">
+    <div class="barcode-preview">
+      <video muted playsinline data-barcode-target="video" aria-label="Barcode camera preview"></video>
+    </div>
+    <button type="button" class="button button-secondary" data-action="barcode#stop">Stop camera</button>
+  </div>
+  <p class="lookup-status" role="status" data-barcode-target="status"></p>
+</div>

@@ -1,0 +1,17 @@
+<%= form_with url: destination, method: :get, class: "item-filters" do |form| %>
+  <div class="field search-field">
+    <%= form.label :q, "Search" %>
+    <%= form.search_field :q, value: listing.query, maxlength: 160, placeholder: "Title, creator, barcode…" %>
+  </div>
+  <% if listing.formats.any? %>
+    <div class="field">
+      <%= form.label :format_filter, "Format" %>
+      <%= form.select :format_filter, options_for_select(listing.formats, listing.format), { include_blank: "All formats" } %>
+    </div>
+  <% end %>
+  <div class="field">
+    <%= form.label :sort, "Sort" %>
+    <%= form.select :sort, options_for_select(ItemListing::SORTS.invert, listing.sort) %>
+  </div>
+  <%= form.submit "Apply", class: "button" %>
+<% end %>

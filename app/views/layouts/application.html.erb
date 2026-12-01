@@ -1,26 +1,47 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
   <head>
-    <title><%= content_for(:title) || "Cabinet" %></title>
-    <meta name="viewport" content="width=device-width,initial-scale=1">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="application-name" content="Cabinet">
-    <meta name="mobile-web-app-capable" content="yes">
+    <title><%= content_for?(:title) ? "#{yield(:title)} · Cabinet" : "Cabinet" %></title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="turbo-cache-control" content="no-cache">
+    <meta name="theme-color" content="#20241c">
     <%= csrf_meta_tags %>
     <%= csp_meta_tag %>
-
-    <%= yield :head %>
-
-    <%# Enable PWA manifest for installable apps (make sure to enable in config/routes.rb too!) %>
-    <%#= tag.link rel: "manifest", href: pwa_manifest_path(format: :json) %>
-
-
-    <%# Includes all stylesheet files in app/assets/stylesheets %>
-    <%= stylesheet_link_tag :app, "data-turbo-track": "reload" %>
+    <%= stylesheet_link_tag "application", "cover", "music_lookup", "audio", "data-turbo-track": "reload" %>
     <%= javascript_importmap_tags %>
   </head>
-
   <body>
-    <%= yield %>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="site-header">
+      <div class="shell site-header-inner">
+        <%= link_to root_path, class: "wordmark" do %>
+          <span class="brand-mark" aria-hidden="true"></span>Cabinet
+        <% end %>
+        <nav aria-label="Main navigation">
+          <%= link_to "Browse", root_path, aria: { current: ("page" if current_page?(root_path)) } %>
+          <% if current_admin %>
+            <%= link_to "Admin", admin_root_path, aria: { current: ("page" if current_page?(admin_root_path)) } %>
+            <%= button_to "Sign out", session_path, method: :delete, class: "nav-button" %>
+          <% else %>
+            <%= link_to "Sign in", new_session_path, class: "nav-button" %>
+          <% end %>
+        </nav>
+      </div>
+    </header>
+
+    <% if flash[:notice] || flash[:alert] %>
+      <div class="shell flashes">
+        <% if flash[:notice] %><p class="flash notice" role="status"><%= flash[:notice] %></p><% end %>
+        <% if flash[:alert] %><p class="flash alert" role="alert"><%= flash[:alert] %></p><% end %>
+      </div>
+    <% end %>
+
+    <main id="main">
+      <%= yield %>
+    </main>
+    <footer class="shell site-footer">
+      <%= link_to "Cabinet", root_path %>
+      <span>Collection catalog</span>
+    </footer>
   </body>
 </html>

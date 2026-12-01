@@ -1,0 +1,17 @@
+<section class="music-lookup" aria-labelledby="music-lookup-heading">
+  <h2 id="music-lookup-heading">Find a release</h2>
+  <% if MusicBrainz.configured? %>
+    <p>Enter a title, artist, catalog number, or barcode in the item fields, then search MusicBrainz. A barcode takes priority when present.</p>
+    <button type="button" class="button button-secondary" hidden data-music-lookup-target="searchButton" data-action="music-lookup#search">Search MusicBrainz</button>
+    <p class="lookup-status" role="status" data-music-lookup-target="status"></p>
+    <label class="lookup-options" hidden data-music-lookup-target="options">
+      <input type="checkbox" data-music-lookup-target="overwrite">
+      Replace fields already filled in
+    </label>
+    <button type="button" class="button button-secondary" hidden data-music-lookup-target="tracklistButton"
+            data-action="music-lookup#loadTracklist">Load tracklist</button>
+    <ul class="lookup-results" hidden data-music-lookup-target="results" aria-label="Matching releases"></ul>
+  <% else %>
+    <p>MusicBrainz lookup can be enabled by setting a contact for this installation.</p>
+  <% end %>
+</section>

@@ -1,0 +1,31 @@
+<% use_title @collection.name %>
+<header class="page-intro shell">
+  <nav aria-label="Breadcrumb" class="breadcrumbs"><%= link_to "Collections", root_path %></nav>
+  <p class="eyebrow"><%= preset_label(@collection) %> · <%= pluralize(@collection.items_count, "item") %></p>
+  <h1><%= @collection.name %></h1>
+  <% if @collection.description.present? %><p class="long-text"><%= @collection.description %></p><% end %>
+</header>
+<section class="shell content-section" aria-label="Collection items">
+  <%= render "shared/item_filters", listing: @listing, destination: collection_path(@collection.slug) %>
+  <% if @listing.items.any? %>
+    <div class="item-grid">
+      <% @listing.items.each do |item| %>
+        <article class="item-card">
+          <%= link_to collection_item_path(@collection.slug, item), class: "card-art", tabindex: -1, aria: { hidden: true } do %>
+            <%= cover_thumbnail(item) %>
+          <% end %>
+          <div class="item-card-body">
+            <h2><%= link_to item.title, collection_item_path(@collection.slug, item) %></h2>
+            <% if item.creator.present? %><p class="item-creator"><%= item.creator %></p><% end %>
+            <% if item.format.present? || item.year %>
+              <p class="item-meta"><%= [item.format.presence, item.year].compact.join(" · ") %></p>
+            <% end %>
+          </div>
+        </article>
+      <% end %>
+    </div>
+  <% else %>
+    <div class="empty-state"><h2><%= @collection.items_count.zero? ? "No items in this collection yet" : "No items match these filters" %></h2></div>
+  <% end %>
+  <%= render "shared/pagination", listing: @listing, destination: collection_path(@collection.slug) %>
+</section>

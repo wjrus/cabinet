@@ -1,0 +1,14 @@
+<% use_title "New collection" %>
+<div class="shell editor-page">
+  <header class="page-intro">
+    <nav aria-label="Breadcrumb" class="breadcrumbs"><%= link_to "Catalog", admin_root_path %></nav>
+    <h1>New collection</h1>
+  </header>
+  <div class="preset-options" aria-label="Collection preset">
+    <% Collection.presets.each_key do |preset| %>
+      <%= link_to ApplicationHelper::PRESET_LABELS.fetch(preset), new_admin_collection_path(preset: preset),
+        class: ["button", ("selected" if @collection.preset == preset)], aria: { current: ("page" if @collection.preset == preset) } %>
+    <% end %>
+  </div>
+  <%= render "form", collection: @collection %>
+</div>

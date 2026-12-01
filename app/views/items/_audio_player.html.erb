@@ -1,0 +1,14 @@
+<% audio_files = item.audio_files.published.order(:id).load %>
+<% if audio_files.any? %>
+  <section class="audio-section" aria-labelledby="audio-heading">
+    <h2 id="audio-heading">Listen</h2>
+    <div class="audio-list">
+      <% audio_files.each do |audio_file| %>
+        <div class="audio-entry">
+          <h3><%= audio_file.label %></h3>
+          <%= audio_tag audio_playback_path(audio_file), controls: true, preload: "none", aria: { label: audio_file.label } %>
+        </div>
+      <% end %>
+    </div>
+  </section>
+<% end %>

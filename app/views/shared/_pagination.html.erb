@@ -1,0 +1,11 @@
+<% if listing.page > 1 || listing.more %>
+  <nav class="pagination" aria-label="Pages">
+    <% if listing.page > 1 %>
+      <%= link_to "Previous page", "#{destination}?#{listing.params_for(listing.page - 1).to_query}", rel: "prev", class: "button" %>
+    <% end %>
+    <p>Page <%= listing.page %></p>
+    <% if listing.more %>
+      <%= link_to "Next page", "#{destination}?#{listing.params_for(listing.page + 1).to_query}", rel: "next", class: "button" %>
+    <% end %>
+  </nav>
+<% end %>

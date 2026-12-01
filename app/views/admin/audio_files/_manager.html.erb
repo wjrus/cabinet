@@ -1,0 +1,46 @@
+<section id="audio" class="audio-section" aria-labelledby="audio-heading">
+  <h2 id="audio-heading">Audio files</h2>
+  <div class="audio-list">
+    <% item.audio_files.with_attached_file.order(:id).each do |audio_file| %>
+      <div class="audio-entry">
+        <div>
+          <h3><%= audio_file.label %></h3>
+          <p class="audio-file-details"><%= audio_file.file.filename %> · <%= number_to_human_size(audio_file.file.byte_size) %></p>
+        </div>
+        <%= audio_tag admin_collection_item_audio_file_path(item.collection, item, audio_file), controls: true,
+              preload: "none", aria: { label: audio_file.label } %>
+        <%= form_with model: [:admin, item.collection, item, audio_file], namespace: dom_id(audio_file), class: "audio-form" do |form| %>
+          <div>
+            <%= form.label :label, "Player label" %>
+            <%= form.text_field :label, maxlength: 160, required: true %>
+          </div>
+          <div class="audio-check">
+            <%= form.check_box :public_playback %>
+            <%= form.label :public_playback, "Play on public item page" %>
+          </div>
+          <%= form.submit "Save audio settings", class: "button" %>
+        <% end %>
+        <div class="audio-actions">
+          <%= link_to "Download original", download_admin_collection_item_audio_file_path(item.collection, item, audio_file), data: { turbo: false } %>
+          <%= button_to "Remove audio", admin_collection_item_audio_file_path(item.collection, item, audio_file),
+                method: :delete, form: { data: { turbo_confirm: "Remove this audio file?" } }, class: "button" %>
+        </div>
+      </div>
+    <% end %>
+  </div>
+  <%= form_with scope: :audio_file, url: admin_collection_item_audio_files_path(item.collection, item),
+        multipart: true, class: "audio-form audio-upload" do |form| %>
+    <h3>Upload audio</h3>
+    <p id="audio-upload-help">MP3 or FLAC, up to 100 MiB. Uploads start private. Public playback also requires a public collection.</p>
+    <div>
+      <%= form.label :label, "Player label" %>
+      <%= form.text_field :label, maxlength: 160, required: true %>
+    </div>
+    <div>
+      <%= form.label :file, "Audio file" %>
+      <%= form.file_field :file, accept: ".mp3,.flac,audio/mpeg,audio/flac,audio/x-flac", required: true,
+            aria: { describedby: "audio-upload-help" } %>
+    </div>
+    <%= form.submit "Upload privately", class: "button" %>
+  <% end %>
+</section>
