@@ -4,7 +4,7 @@ FROM ruby:${RUBY_VERSION}-slim-trixie AS base
 
 WORKDIR /rails
 RUN apt-get update -qq && \
-    apt-get install --no-install-recommends -y ca-certificates curl libpq5 libvips42t64 && \
+    apt-get install --no-install-recommends -y ca-certificates curl libpq5 libvips42t64 tesseract-ocr tesseract-ocr-eng && \
     rm -rf /var/lib/apt/lists/*
 
 ENV RAILS_ENV=production \

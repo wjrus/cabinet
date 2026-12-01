@@ -36,18 +36,17 @@ class MusicBrainz
   end
 
   def search(title: nil, creator: nil, catalog_number: nil, barcode: nil)
-    query = search_query(title:, creator:, catalog_number:, barcode:)
-    uri = URI(RELEASE_SEARCH_URL)
-    uri.query = URI.encode_www_form(query: query, fmt: "json", limit: RESULT_LIMIT)
+    search_releases(search_query(title:, creator:, catalog_number:, barcode:))
+  end
 
-    response = request_json(uri)
-    releases = response["releases"]
-    raise Unavailable unless releases.is_a?(Array)
+  def search_cover(phrases)
+    raise InvalidQuery, "No clear text was found. Try a closer photo or search by title or artist." if phrases.empty?
 
-    {
-      releases: objects(releases).first(RESULT_LIMIT).filter_map { |release| release_result(release) },
-      more: response["count"].is_a?(Integer) && response["count"] > releases.size
-    }
+    clauses = phrases.map do |text|
+      term = phrase(text)
+      "(release:#{term}^2 OR artist:#{term})"
+    end
+    search_releases("(#{clauses.join(" OR ")}) AND #{vinyl_formats}")
   end
 
   def tracklist(release_id:)
@@ -71,6 +70,19 @@ class MusicBrainz
   end
 
   private
+    def search_releases(query)
+      uri = URI(RELEASE_SEARCH_URL)
+      uri.query = URI.encode_www_form(query: query, fmt: "json", limit: RESULT_LIMIT)
+      response = request_json(uri)
+      releases = response["releases"]
+      raise Unavailable unless releases.is_a?(Array)
+
+      {
+        releases: objects(releases).first(RESULT_LIMIT).filter_map { |release| release_result(release) },
+        more: response["count"].is_a?(Integer) && response["count"] > releases.size
+      }
+    end
+
     def request_json(uri)
       contact = self.class.contact
       raise NotConfigured unless contact
@@ -97,8 +109,11 @@ class MusicBrainz
       end
       raise InvalidQuery, "Enter a title, artist, catalog number, or barcode to search." if terms.empty?
 
-      formats = VINYL_FORMATS.map { |format| "format:#{phrase(format)}" }.join(" OR ")
-      (terms << "(#{formats})").join(" AND ")
+      (terms << vinyl_formats).join(" AND ")
+    end
+
+    def vinyl_formats
+      "(#{VINYL_FORMATS.map { |format| "format:#{phrase(format)}" }.join(" OR ")})"
     end
 
     def barcode_query(barcode)

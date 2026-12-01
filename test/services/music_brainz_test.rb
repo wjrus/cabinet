@@ -69,7 +69,18 @@ class MusicBrainzTest < ActiveSupport::TestCase
     assert_raises(MusicBrainz::InvalidQuery) { provider.search(barcode: "abc://12") }
     assert_raises(MusicBrainz::InvalidQuery) { provider.search(creator: "x" * 201) }
     assert_raises(MusicBrainz::InvalidQuery) { provider.tracklist(release_id: "../release") }
+    assert_raises(MusicBrainz::InvalidQuery) { provider.search_cover([]) }
     assert_nil provider.uri
+  end
+
+  test "searches cover phrases as either title or artist and safely quotes recognized text" do
+    provider = provider_for("releases" => [])
+    assert_empty provider.search_cover([ "River Glass", 'Horizon" OR *:*' ]).fetch(:releases)
+
+    query = URI.decode_www_form(provider.uri.query).to_h.fetch("query")
+    assert_includes query, '(release:"River Glass"^2 OR artist:"River Glass")'
+    assert_includes query, '(release:"Horizon\" OR *:*"^2 OR artist:"Horizon\" OR *:*")'
+    assert_includes query, 'AND (format:"Vinyl"'
   end
 
   test "queries the selected pressing and preserves track order and numbering" do

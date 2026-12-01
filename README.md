@@ -1,3 +1,29 @@
 # Cabinet
 
-A self-hosted collection catalog. See the [project plan](docs/plan.md).
+Cabinet is a self-hosted web app for cataloging records, books, or any other collection. Collections can have different fields and can be published independently. The admin workspace handles cataloging. The public catalog provides search, format filters, sorting, and item pages.
+
+## Local development
+
+Install Ruby 3.4.13, PostgreSQL, and libvips. On macOS with Homebrew, the system packages are `postgresql@18` and `vips`. Install `tesseract` to enable text recognition from sleeve photos. Start your local PostgreSQL instance and use a development role that can create the app's databases. Use the standard `PGHOST`, `PGPORT`, and `PGUSER` settings if you need to override the local connection. Node.js is used for the browser geometry tests.
+
+```sh
+bin/setup --skip-server
+bin/rails catalog:admin EMAIL=alice@example.org
+bin/dev
+```
+
+Enter the administrator password when prompted. Open [localhost:3000](http://localhost:3000) and sign in. Create a collection with the vinyl, books, or general preset, then add items. The public page only lists collections you publish. Custom fields and descriptions are public when a collection is published. The separate **Private notes** field stays in admin.
+
+## Records and audio
+
+- Choose or take separate front and back cover photos. For automatic cropping, keep all four sleeve edges visible against a contrasting surface. Cabinet automatically straightens and selects vinyl sleeve photos when it detects four clear edges. Use **Adjust crop** to move corners and choose a different crop, or keep the original. Cabinet stores an optimized, metadata-stripped image.
+- Enter barcodes manually or use the camera scanner. Camera scanning needs browser permission and a secure context such as HTTPS or localhost. It reads barcodes locally.
+- Set `MUSICBRAINZ_CONTACT` to an operator email address or public project URL to enable MusicBrainz searches. Cabinet sends the search terms and this contact to MusicBrainz. Search by title and artist, catalog number, or barcode, choose the matching pressing, then optionally load its tracklist. You can make all edits manually. [MusicBrainz API](https://musicbrainz.org/doc/MusicBrainz_API)
+- Choose **Search from cover photo** to look up a photographed sleeve. Cabinet reads printed text on its own server using Tesseract with English training data. MusicBrainz receives the extracted search terms. Results depend on readable lettering, and you choose which pressing to use. [Tesseract documentation](https://tesseract-ocr.github.io/tessdoc/Installation.html)
+- Save an item before uploading an MP3 or FLAC file. Each upload can be up to 100 MiB, and starts private. In the audio settings, choose **Play on public item page** to publish that file on a public collection. The player streams the uploaded file and supports seeking. Upload a clip if you intend to share just a preview, and publish only audio you have permission to share.
+
+## Checks and deployment
+
+Run `bin/ci` for tests, Ruby lint, and dependency and application security checks.
+
+Run the application natively with `bin/dev`. See the [deployment runbook](docs/deploy.md) for Docker Compose on a server, reverse proxy setup, backups, and recovery. See the [project plan](docs/plan.md) for the initial scope.

@@ -19,4 +19,26 @@ class Admin::MusicLookupsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "Choose a MusicBrainz release first.", response.parsed_body["error"]
     assert_equal "no-store", response.headers["Cache-Control"]
   end
+
+  test "rejects an unreadable multipart cover instead of treating it as a text search" do
+    contact = ENV["MUSICBRAINZ_CONTACT"]
+    sign_in_for_cover
+    ENV["MUSICBRAINZ_CONTACT"] = "metadata@example.org"
+    file = Rack::Test::UploadedFile.new(StringIO.new(+"synthetic invalid image"), "image/jpeg", original_filename: "cover-photo")
+
+    post admin_music_lookup_path, params: { music_lookup: { cover: file } }, headers: { "Accept" => "application/json" }
+
+    assert_response :unprocessable_content
+    assert_equal "The cover photo must be a JPEG, PNG or WebP image.", response.parsed_body["error"]
+    assert_equal "no-store", response.headers["Cache-Control"]
+  ensure
+    ENV["MUSICBRAINZ_CONTACT"] = contact
+  end
+
+  private
+    def sign_in_for_cover
+      admin = CatalogAccount.create!(email: "cover-test@example.org", password: "example-cover-password")
+      post session_path, params: { email: admin.email, password: "example-cover-password" }
+      assert_response :see_other
+    end
 end

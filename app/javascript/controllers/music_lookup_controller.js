@@ -13,12 +13,15 @@ const fields = {
 }
 
 export default class extends Controller {
-  static targets = ["searchButton", "status", "options", "overwrite", "results", "tracklistButton"]
+  static targets = ["searchButton", "coverButton", "status", "options", "overwrite", "results", "tracklistButton"]
   static values = { url: String }
 
   connect() {
     this.form = this.element.closest("form") ?? this.element.querySelector("form")
-    if (this.hasSearchButtonTarget && this.form) this.searchButtonTarget.hidden = false
+    if (this.hasSearchButtonTarget && this.form) {
+      this.searchButtonTarget.hidden = false
+      this.coverButtonTarget.hidden = false
+    }
   }
 
   disconnect() {
@@ -34,18 +37,42 @@ export default class extends Controller {
       if (value) query[field] = value
     }
 
-    this.resultsTarget.replaceChildren()
-    this.resultsTarget.hidden = true
-    this.optionsTarget.hidden = true
-    this.tracklistButtonTarget.hidden = true
-    this.selectedRelease = null
-    this.overwriteTarget.checked = false
+    this.clearResults()
     if (Object.keys(query).length === 0) {
       this.statusTarget.textContent = "Enter a title, artist, catalog number, or barcode to search."
       return
     }
 
     return this.lookup(query, this.searchButtonTarget, "Searching MusicBrainz…", payload => this.showResults(payload))
+  }
+
+  searchCover() {
+    if (this.request) return
+
+    const file = this.form.elements.namedItem("item[cover]")?.files[0]
+    const removing = this.form.querySelector('input[name="item[remove_cover]"]:checked')
+    const itemId = removing ? null : this.coverButtonTarget.dataset.coverItemId
+    if (!file && !itemId) {
+      this.statusTarget.textContent = "Choose or take a front-cover photo first."
+      return
+    }
+
+    this.clearResults()
+    const body = new FormData()
+    if (file) body.append("music_lookup[cover]", file, "cover-photo")
+    else body.append("music_lookup[item_id]", itemId)
+    return this.lookup(body, this.coverButtonTarget, "Reading cover text and searching MusicBrainz…", payload => {
+      this.showResults(payload, "No releases matched the cover text. Try a closer photo or search by title or artist.")
+    })
+  }
+
+  clearResults() {
+    this.resultsTarget.replaceChildren()
+    this.resultsTarget.hidden = true
+    this.optionsTarget.hidden = true
+    this.tracklistButtonTarget.hidden = true
+    this.selectedRelease = null
+    this.overwriteTarget.checked = false
   }
 
   loadTracklist() {
@@ -81,15 +108,18 @@ export default class extends Controller {
     button.disabled = true
     this.statusTarget.textContent = message
     try {
+      const isUpload = query instanceof FormData
+      const headers = {
+        Accept: "application/json",
+        "X-CSRF-Token": document.querySelector('meta[name="csrf-token"]')?.content ?? ""
+      }
+      if (!isUpload) headers["Content-Type"] = "application/json"
+
       const response = await fetch(this.urlValue, {
         method: "POST",
         signal: request.signal,
-        headers: {
-          Accept: "application/json",
-          "Content-Type": "application/json",
-          "X-CSRF-Token": document.querySelector('meta[name="csrf-token"]')?.content ?? ""
-        },
-        body: JSON.stringify({ music_lookup: query })
+        headers,
+        body: isUpload ? query : JSON.stringify({ music_lookup: query })
       })
       const payload = await response.json()
       if (request.signal.aborted) return
@@ -110,9 +140,9 @@ export default class extends Controller {
     }
   }
 
-  showResults({ releases, more }) {
+  showResults({ releases, more }, emptyMessage = "No releases found. Try a different search or enter the details manually.") {
     if (releases.length === 0) {
-      this.statusTarget.textContent = "No releases found. Try a different search or enter the details manually."
+      this.statusTarget.textContent = emptyMessage
       return
     }
 

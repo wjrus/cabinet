@@ -31,7 +31,7 @@
   <%= form_with scope: :audio_file, url: admin_collection_item_audio_files_path(item.collection, item),
         multipart: true, class: "audio-form audio-upload" do |form| %>
     <h3>Upload audio</h3>
-    <p id="audio-upload-help">MP3 or FLAC, up to 100 MiB. Uploads start private. Public playback also requires a public collection.</p>
+    <p id="audio-upload-help">MP3 or FLAC, up to 100 MiB. Uploads start private. Public playback shares the whole uploaded file. Upload a short clip for a preview.</p>
     <div>
       <%= form.label :label, "Player label" %>
       <%= form.text_field :label, maxlength: 160, required: true %>

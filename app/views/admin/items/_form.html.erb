@@ -3,7 +3,7 @@
   <%= render "shared/errors", record: item %>
   <%= render "photos", form: form, item: item, collection: collection if collection.vinyl? %>
   <% if collection.vinyl? %>
-    <%= render "admin/music_lookups/lookup" %>
+    <%= render "admin/music_lookups/lookup", item: item %>
   <% end %>
   <section class="form-panel form-section" aria-labelledby="item-details-heading">
     <h2 id="item-details-heading">Item details</h2>
