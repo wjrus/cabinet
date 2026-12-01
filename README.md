@@ -8,11 +8,13 @@ Install Ruby 3.4.13, PostgreSQL, and libvips. On macOS with Homebrew, the system
 
 ```sh
 bin/setup --skip-server
-bin/rails catalog:admin EMAIL=alice@example.org
-bin/dev
 ```
 
-Enter the administrator password when prompted. Open [localhost:3000](http://localhost:3000) and sign in. Create a collection with the vinyl, books, or general preset, then add items. The public page only lists collections you publish. Custom fields and descriptions are public when a collection is published. The separate **Private notes** field stays in admin.
+For Google administrator sign-in, set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `CABINET_ADMIN_EMAILS` in the ignored local `.env`. List allowed Gmail or Google Workspace email addresses in `CABINET_ADMIN_EMAILS`, separated by commas. Register `http://localhost:3000/auth/google_oauth2/callback` as an authorized redirect URI on the Google OAuth web client. [Google OAuth documentation](https://developers.google.com/identity/protocols/oauth2/web-server)
+
+For password sign-in without Google configured, run `bin/rails catalog:admin EMAIL=alice@example.org` and enter a password when prompted.
+
+Start `bin/dev`, then sign in at [localhost:3000/admin](http://localhost:3000/admin). Create a collection with the vinyl, books, or general preset, then add items. The public page only lists collections you publish. Custom fields and descriptions are public when a collection is published. The separate **Private notes** field stays in admin.
 
 ## Records and audio
 

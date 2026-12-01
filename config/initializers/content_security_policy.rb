@@ -5,7 +5,7 @@ Rails.application.configure do
     policy.img_src :self, :blob, :data
     policy.object_src :none
     policy.base_uri :none
-    policy.form_action :self
+    policy.form_action :self, "https://accounts.google.com"
     policy.frame_ancestors :none
   end
 

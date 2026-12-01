@@ -24,13 +24,16 @@ Check out the intended revision on the server. Choose a dedicated HTTPS hostname
 
 Set `APP_HOST` to the actual hostname without a scheme or port. To enable MusicBrainz lookup, add `MUSICBRAINZ_CONTACT` with an operator email address or public project URL. MusicBrainz receives this value in the request's User-Agent. Keep `.env` in a private, backed-up location and preserve `SECRET_KEY_BASE` across releases. The PostgreSQL passwords in `.env` initialize a fresh volume. Rotating either password on an existing volume requires updating the corresponding database role and then recreating the affected services with the new settings.
 
+### Administrator sign-in
+
+To use Google sign-in, set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `CABINET_ADMIN_EMAILS` in the server's `.env`. Enter the Gmail or Google Workspace email addresses allowed to administer Cabinet as a comma-separated list. Register `https://catalog.example.org/auth/google_oauth2/callback` as an authorized redirect URI on the Google OAuth web client, replacing the example hostname with `APP_HOST`. The URI must match exactly. [Google OAuth documentation](https://developers.google.com/identity/protocols/oauth2/web-server)
+
 ```sh
 docker compose config --quiet
 docker compose up --build --detach --wait
-docker compose exec app bin/rails catalog:admin EMAIL=alice@example.org
 ```
 
-Enter the admin password at the prompt. The same command resets an existing admin's password. The Rails service prepares the database on startup. Keep one Rails service instance and allow it to finish startup before routing traffic to it.
+The Rails service prepares the database on startup. Keep one Rails service instance and allow it to finish startup before routing traffic to it. With Google configured, use **Sign in with Google** at `/admin`. For password sign-in without Google configured, run `docker compose exec app bin/rails catalog:admin EMAIL=alice@example.org` and enter the password at the prompt. The same command resets an existing local administrator's password.
 
 ## Reverse proxy
 
@@ -49,6 +52,19 @@ location / {
     proxy_set_header X-Forwarded-For $remote_addr;
     proxy_cache off;
 }
+```
+
+Google sends confidential OAuth values in the callback query string. Define a log format in the Nginx `http` context that records the path without its query string or referrer. [Nginx access log documentation](https://nginx.org/en/docs/http/ngx_http_log_module.html)
+
+```nginx
+log_format cabinet_path_only '$remote_addr [$time_local] "$request_method $uri $server_protocol" '
+                             '$status $body_bytes_sent';
+```
+
+Use this format for access logs on both Cabinet virtual hosts. Replace any access log that records the raw request line or query string.
+
+```nginx
+access_log /var/log/nginx/cabinet-access.log cabinet_path_only;
 ```
 
 Check `https://catalog.example.org/up`, then open `/admin`, sign in, and create an item with a photo. Verify browsing through the public hostname for any collection you publish. If you publish an audio file, verify playback and seeking through the proxy. For troubleshooting, use `docker compose ps` and `docker compose logs --tail=100 app db` on the server.

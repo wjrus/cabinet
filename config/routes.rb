@@ -1,6 +1,8 @@
 Rails.application.routes.draw do
   root "collections#index"
   resource :session, only: %i[new create destroy]
+  get "auth/google_oauth2/callback" => "sessions#google", as: :google_oauth_callback
+  get "auth/failure" => "sessions#google_failure"
   resources :collections, only: :show, param: :slug do
     resources :items, only: :show
   end
