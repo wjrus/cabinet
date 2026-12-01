@@ -1,0 +1,19 @@
+default: &default
+  adapter: postgresql
+  encoding: unicode
+  max_connections: <%= ENV.fetch("RAILS_MAX_THREADS", 5) %>
+
+development:
+  <<: *default
+  database: cabinet_development
+
+test:
+  <<: *default
+  database: cabinet_test
+
+production:
+  <<: *default
+  host: <%= ENV.fetch("DB_HOST", "127.0.0.1").to_json %>
+  database: <%= ENV.fetch("DB_NAME", "catalog_production").to_json %>
+  username: <%= ENV.fetch("DB_USER", "catalog").to_json %>
+  password: <%= ENV["CATALOG_DB_PASSWORD"].to_json %>

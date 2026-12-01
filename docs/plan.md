@@ -9,7 +9,7 @@ Cabinet is a self-hosted catalog for multiple unrelated collections. Each collec
 3. **Photos.** Let administrators upload or take a cover photo on mobile. Offer optional detection and perspective correction for sleeves, with a manual corner adjustment and the original file as a fallback. Deliver optimized cover images.
 4. **Vinyl lookup.** Offer optional MusicBrainz release lookup by artist/title, catalog number, or barcode, with candidate review before applying metadata. Provide camera scanning where supported and manual entry everywhere.
 5. **Operations.** Add a Linux Docker Compose stack, reverse-proxy and TLS configuration guidance, persistent storage, health checks, backup and restore instructions, and CI. Keep production setup independent of any neighboring application.
-6. **Acceptance.** Verify mixed collections, public and private boundaries, cataloging and browsing, photo and lookup workflows, and a clean Compose installation. Commit working milestones and hand off a clean branch for the owner to connect to GitHub.
+6. **Acceptance.** Verify mixed collections, public and private boundaries, cataloging and browsing, photo and lookup workflows, and the Compose configuration. Commit working milestones and hand off a clean branch for the owner to connect to GitHub.
 
 ## First-release decisions
 
