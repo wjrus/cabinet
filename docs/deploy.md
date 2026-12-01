@@ -1,0 +1,105 @@
+# Deploy the catalog
+
+Use the host's Docker Engine, Docker Compose v2 with `up --wait` support, and an HTTPS reverse proxy. The Compose stack runs Rails and a dedicated PostgreSQL 18 instance. The web service binds to host loopback, and PostgreSQL is reachable only on the Compose network. A Rails database role owns the catalog database and runs its migrations. The cluster administrator is separate.
+
+## First install
+
+Check out the intended revision on the server. Choose a dedicated HTTPS hostname and an available loopback port. From the checkout, generate `.env` with three independent secrets. The example below refuses to overwrite an existing `.env`.
+
+```sh
+(
+  set -euC
+  umask 077
+  catalog_secret=$(openssl rand -hex 64)
+  catalog_password=$(openssl rand -hex 32)
+  postgres_password=$(openssl rand -hex 32)
+  {
+    printf '%s\n' 'APP_HOST=catalog.example.org' 'APP_PORT=3030'
+    printf 'SECRET_KEY_BASE=%s\n' "$catalog_secret"
+    printf 'CATALOG_DB_PASSWORD=%s\n' "$catalog_password"
+    printf 'POSTGRES_PASSWORD=%s\n' "$postgres_password"
+  } > .env
+)
+```
+
+Set `APP_HOST` to the actual hostname without a scheme or port. To enable MusicBrainz lookup, add `MUSICBRAINZ_CONTACT` with an operator email address or public project URL. MusicBrainz receives this value in the request's User-Agent. Keep `.env` in a private, backed-up location and preserve `SECRET_KEY_BASE` across releases. The PostgreSQL passwords in `.env` initialize a fresh volume. Rotating either password on an existing volume requires updating the corresponding database role and then recreating the affected services with the new settings.
+
+```sh
+docker compose config --quiet
+docker compose up --build --detach --wait
+docker compose exec app bin/rails catalog:admin EMAIL=alice@example.org
+```
+
+Enter the admin password at the prompt. The same command resets an existing admin's password. The Rails service prepares the database on startup. Keep one Rails service instance and allow it to finish startup before routing traffic to it.
+
+## Reverse proxy
+
+Configure the public hostname and TLS certificate in the host's existing proxy. For Nginx, put this location inside the HTTPS virtual host. Use the same port as `APP_PORT`. Configure a separate HTTP listener to redirect to HTTPS. The application expects the proxy to terminate TLS and supply the real hostname. Browsers also require HTTPS for camera barcode scanning.
+
+```nginx
+location / {
+    client_max_body_size 110m;
+    proxy_pass http://127.0.0.1:3030;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header Forwarded "";
+    proxy_set_header X-Forwarded-Host $host;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header X-Forwarded-Port 443;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_cache off;
+}
+```
+
+Check `https://catalog.example.org/up`, then open `/admin`, sign in, and create an item with a photo. Verify browsing through the public hostname for any collection you publish. If you publish an audio file, verify playback and seeking through the proxy. For troubleshooting, use `docker compose ps` and `docker compose logs --tail=100 app db` on the server.
+
+## Update
+
+Record the running revision and take a backup before an update involving database migrations. Check out the intended release, then build it and let Compose replace the web service. Expect a brief pause while Rails prepares the database. Review completed migrations before attempting to run an older release against the updated database.
+
+```sh
+docker compose build --pull app
+docker compose up --detach --wait app
+```
+
+PostgreSQL minor updates can be pulled and applied during a maintenance window. A PostgreSQL major upgrade needs a separate migration procedure. Keep the PostgreSQL volume mounted at `/var/lib/postgresql` for the PostgreSQL 18 image.
+
+## Backup and restore
+
+Back up the database and media files together. The example pauses the Rails service to keep the two backups consistent. The database remains online. The `media` volume contains cover photos and audio attachments. Allow disk and backup space for the retained audio files, which can be up to 100 MiB each. Retain a protected copy of `.env` separately from the data files and store the backup off-host with encryption.
+
+```sh
+(
+  set -eu
+  umask 077
+  mkdir -p "$HOME/collection-backups"
+  backup_dir=$(mktemp -d "$HOME/collection-backups/backup-XXXXXXXX")
+
+  docker compose stop app
+  trap 'docker compose start app >/dev/null' EXIT
+  docker compose exec -T --user postgres db \
+    pg_dump --format=custom --no-owner --dbname=catalog_production > "$backup_dir/catalog.dump"
+  docker compose run --rm --no-deps -T app \
+    tar -C /rails/storage -czf - . > "$backup_dir/storage.tar.gz"
+  docker compose start app
+  trap - EXIT
+  printf 'Backup saved in %s\n' "$backup_dir"
+)
+```
+
+Test restores using a fresh Compose project with empty volumes. Restore with the same code revision and PostgreSQL major version as the backup. Only restore archives from a trusted backup. Replace the sample directory with the saved backup path and use an unused port.
+
+```sh
+backup_dir=/path/to/saved/backup
+
+docker compose -p collection-restore up --detach --wait db
+docker compose -p collection-restore build app
+docker compose -p collection-restore exec -T --user postgres db \
+  pg_restore --exit-on-error --single-transaction --no-owner --no-acl \
+  --role=catalog --dbname=catalog_production < "$backup_dir/catalog.dump"
+docker compose -p collection-restore run --rm --no-deps -T app \
+  tar --no-same-owner -xzf - -C /rails/storage < "$backup_dir/storage.tar.gz"
+APP_PORT=3031 docker compose -p collection-restore up --detach --wait
+```
+
+Verify the records, photos, and any audio files through the restored app before switching traffic. The restore uses separate Compose volumes so the original data remains available. Keep the Compose project name stable for normal operation because the project name determines which named volumes the stack uses.

@@ -1,0 +1,71 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  rails:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:18-trixie
+        env:
+          POSTGRES_PASSWORD: ci-only-password
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      RAILS_ENV: test
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Install native libraries
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends libpq-dev libvips42t64
+      - uses: ruby/setup-ruby@13841a643d859a0b8166ebb0211afbf488121be4 # v1.346.0
+        with:
+          bundler-cache: true
+      - name: Run Rails tests
+        run: bin/rails db:prepare test
+        env:
+          DATABASE_URL: postgres://postgres:ci-only-password@127.0.0.1:${{ job.services.postgres.ports[5432] }}/cabinet_test
+      - run: bin/rubocop
+      - run: bin/brakeman --no-pager
+      - run: bin/bundler-audit
+      - run: bin/importmap audit
+      - run: node --test test/javascript/*.mjs
+
+  compose:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      APP_HOST: catalog.example.org
+      SECRET_KEY_BASE: ci-only-rails-secret-00000000000000000000000000000000000000000000000000000000000000000000000000
+      CATALOG_DB_PASSWORD: ci-only-catalog-password
+      POSTGRES_PASSWORD: ci-only-postgres-password
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Build and start production services
+        run: docker compose up --build --detach --wait --wait-timeout 120
+      - name: Check the catalog
+        run: >-
+          curl --fail --silent --show-error --max-time 10
+          -H "Host: $APP_HOST" http://127.0.0.1:3030/ > /dev/null
+      - name: Show service logs on failure
+        if: failure()
+        run: docker compose logs --no-color
+      - name: Remove disposable CI services
+        if: always()
+        run: docker compose down --volumes
