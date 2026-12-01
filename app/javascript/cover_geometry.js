@@ -1,6 +1,6 @@
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value))
 
-export function findCoverCorners({ data, width, height }) {
+export function detectCover({ data, width, height }) {
   if (width < 48 || height < 48) return null
 
   const luminance = new Uint8Array(width * height)
@@ -32,7 +32,15 @@ export function findCoverCorners({ data, width, height }) {
   if (corners.some(point => point.some(coordinate => coordinate < -0.02 || coordinate > 1.02))) return null
 
   const clipped = corners.map(point => point.map(coordinate => clamp(coordinate, 0, 1)))
-  return isCoverQuadrilateral(clipped, 0.16) ? clipped : null
+  if (!isCoverQuadrilateral(clipped, 0.16)) return null
+
+  const [coverWidth, coverHeight] = coverOutputSize(clipped, width, height, false, 300)
+  const aspectRatio = coverWidth / coverHeight
+  const confident = [left, right, top, bottom].every(edge => edge.coverage >= 0.84 && edge.average >= 38) &&
+    corners.every(point => point.every(coordinate => coordinate >= 0.02 && coordinate <= 0.98)) &&
+    isCoverQuadrilateral(clipped, 0.26) && aspectRatio >= 0.68 && aspectRatio <= 1.48
+
+  return { corners: clipped, confident }
 }
 
 function strongestEdge(span, length, farSide, gradient) {
@@ -64,7 +72,7 @@ function strongestEdge(span, length, farSide, gradient) {
 
       const outerBias = Math.abs(offset / (span - 1) - 0.5) * 18
       const score = average + coverage * 12 + outerBias
-      if (!best || score > best.score) best = { slope, intercept: offset - slope * center, score }
+      if (!best || score > best.score) best = { slope, intercept: offset - slope * center, score, coverage, average }
     }
   }
 

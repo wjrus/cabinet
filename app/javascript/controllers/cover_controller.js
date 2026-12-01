@@ -1,5 +1,5 @@
 import { Controller } from "@hotwired/stimulus"
-import { coverOutputSize, findCoverCorners, isCoverQuadrilateral, warpCover } from "cover_geometry"
+import { coverOutputSize, detectCover, isCoverQuadrilateral, warpCover } from "cover_geometry"
 
 const ORIGINAL_TYPES = ["image/jpeg", "image/png", "image/webp"]
 const MAX_UPLOAD_BYTES = 15 * 1024 * 1024
@@ -10,8 +10,10 @@ const DIRECTIONS = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], Ar
 export default class extends Controller {
   static targets = [
     "file", "camera", "cameraButton", "editor", "stage", "photo", "corner", "shape", "hint",
-    "result", "resultImage", "previewButton", "originalButton", "status"
+    "adjustments", "result", "resultImage", "useButton", "previewButton", "originalButton", "status"
   ]
+
+  static values = { autoSelect: Boolean }
 
   connect() {
     this.revision = 0
@@ -77,8 +79,8 @@ export default class extends Controller {
       this.source = resizedCanvas(image, 2048)
       this.display = resizedCanvas(this.source, 560)
       const sample = resizedCanvas(this.display, 300)
-      const detected = findCoverCorners(pixels(sample))
-      this.corners = detected || fullFrame()
+      const detected = detectCover(pixels(sample))
+      this.corners = detected?.corners || fullFrame()
       this.stageTarget.style.width = `${this.display.width}px`
       this.photoTarget.width = this.display.width
       this.photoTarget.height = this.display.height
@@ -88,7 +90,9 @@ export default class extends Controller {
       this.originalButtonTarget.textContent = this.originalUsable ? "Use original photo" : "Use full photo as JPEG"
       this.originalButtonTarget.hidden = this.originalUsable
       this.editorTarget.hidden = false
+      this.adjustmentsTarget.open = true
       this.drawPhoto()
+      if (this.autoSelectValue && detected?.confident) await this.renderCrop(true)
     } catch {
       if (revision !== this.revision) return
 
@@ -143,7 +147,11 @@ export default class extends Controller {
     this.drawPhoto()
   }
 
-  async previewCrop() {
+  previewCrop() {
+    return this.renderCrop(false)
+  }
+
+  async renderCrop(automatic) {
     this.invalidateCrop()
     if (!isCoverQuadrilateral(this.corners)) {
       this.statusTarget.textContent = "Check that the four corners are in order and mark a large enough area."
@@ -152,6 +160,7 @@ export default class extends Controller {
 
     const revision = this.cropRevision
     this.previewButtonTarget.disabled = true
+    if (automatic) this.statusTarget.textContent = "Straightening cover…"
 
     try {
       const [width, height] = coverOutputSize(
@@ -169,24 +178,36 @@ export default class extends Controller {
       this.resultUrl = URL.createObjectURL(blob)
       this.resultImageTarget.src = this.resultUrl
       this.resultTarget.hidden = false
-      this.statusTarget.textContent = "Crop preview ready. Choose Use this crop to select it."
+      const selected = automatic && this.selectCrop("Cover straightened and selected automatically.")
+      this.useButtonTarget.hidden = selected
+      this.resultTarget.classList.toggle("cover-input-result-selected", selected)
+      if (selected) this.adjustmentsTarget.open = false
+      else if (!automatic) this.statusTarget.textContent = "Crop preview ready. Choose Use this crop to select it."
     } catch {
-      if (revision === this.cropRevision) this.statusTarget.textContent = "The crop could not be previewed."
+      if (revision === this.cropRevision) this.statusTarget.textContent = automatic
+        ? "Automatic straightening was unavailable. Adjust the crop or use the original photo."
+        : "The crop could not be previewed."
     } finally {
       if (revision === this.cropRevision) this.previewButtonTarget.disabled = false
     }
   }
 
   useCrop() {
+    this.selectCrop("Cropped photo selected. Save the item to upload it.")
+  }
+
+  selectCrop(message) {
     if (!this.crop) return
 
     try {
       this.fileRevision++
       this.replaceFile(namedJpeg(this.crop, "cover-crop.jpg"))
       this.originalButtonTarget.hidden = false
-      this.setSelectionStatus("Cropped photo selected. Save the item to upload it.")
+      this.setSelectionStatus(message)
+      return true
     } catch {
       this.statusTarget.textContent = "The crop could not be selected. Try uploading the original photo."
+      return false
     }
   }
 
@@ -203,6 +224,7 @@ export default class extends Controller {
       this.replaceFile(file)
       this.originalButtonTarget.hidden = true
       this.setSelectionStatus(original ? "Original photo selected." : "Full photo selected as JPEG. Save the item to upload it.")
+      this.invalidateCrop()
     } catch {
       if (revision === this.revision && fileRevision === this.fileRevision) {
         this.statusTarget.textContent = "The full photo could not be selected."

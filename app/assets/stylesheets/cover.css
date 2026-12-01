@@ -60,8 +60,10 @@
   padding: 1rem;
 }
 
-.cover-input-editor h3 {
-  margin: 0;
+.cover-input-editor summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding-block: 0.4rem;
 }
 
 .cover-input-photo {
@@ -122,11 +124,19 @@
   display: flex;
   flex-direction: column;
   gap: 0.65rem;
-  margin-top: 1rem;
+  margin-bottom: 0.5rem;
 }
 
 .cover-input-result img {
   max-height: 18rem;
   max-width: 100%;
   object-fit: contain;
+}
+
+.cover-input-result-selected img {
+  max-height: 8rem;
+}
+
+.cover-input-original {
+  margin-top: 0.5rem;
 }

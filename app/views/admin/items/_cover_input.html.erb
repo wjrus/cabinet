@@ -2,7 +2,8 @@
 <% side = attachment == :back_cover ? :back : :front %>
 <% label = local_assigns.fetch(:label, "#{side.to_s.capitalize} cover photo") %>
 <% current_photo = side == :back ? item.back_cover : item.cover %>
-<div class="cover-input" data-controller="cover" data-action="turbo:before-cache@document->cover#beforeCache">
+<div class="cover-input" data-controller="cover" data-cover-auto-select-value="<%= !!local_assigns[:square] %>"
+     data-action="turbo:before-cache@document->cover#beforeCache">
   <%= form.label attachment, label %>
   <% if item.persisted? && current_photo.attached? %>
     <% thumbnail = side == :back ? cover_asset_path(item, size: :thumb, side: :back) : cover_asset_path(item, size: :thumb) %>
@@ -14,37 +15,40 @@
   <div class="cover-input-actions">
     <%= form.file_field attachment, accept: "image/jpeg,image/png,image/webp", aria: { describedby: help_id }, data: { cover_target: "file", action: "change->cover#choosePhoto" } %>
     <input type="file" accept="image/*" capture="environment" hidden data-cover-target="camera" data-action="change->cover#capturePhoto">
-    <button type="button" class="cover-input-button" hidden data-cover-target="cameraButton" data-action="cover#openCamera">Take a photo</button>
+    <button type="button" class="cover-input-button" aria-label="Take a photo of the <%= side %> cover"
+            hidden data-cover-target="cameraButton" data-action="cover#openCamera">Take a photo</button>
   </div>
   <p class="cover-input-status" role="status" data-cover-target="status"></p>
 
   <div class="cover-input-editor" hidden data-cover-target="editor">
-    <h3>Crop and straighten</h3>
-    <p class="cover-input-help" data-cover-target="hint"></p>
-    <div class="cover-input-photo" data-cover-target="stage">
-      <canvas role="img" aria-label="Photo with the four crop corners marked" data-cover-target="photo"></canvas>
-      <% ["Top left", "Top right", "Bottom right", "Bottom left"].each_with_index do |name, index| %>
-        <button type="button" class="cover-input-corner" aria-label="<%= name %> crop corner"
-                data-index="<%= index %>" data-name="<%= name %>" data-cover-target="corner"
-                data-action="pointerdown->cover#beginDrag pointermove->cover#drag lostpointercapture->cover#endDrag keydown->cover#nudge"></button>
-      <% end %>
-    </div>
-    <div class="cover-input-actions">
-      <label class="cover-input-shape">
-        Crop shape
-        <select data-cover-target="shape" data-action="change->cover#invalidateCrop">
-          <option value="natural" <%= "selected" unless local_assigns[:square] %>>Keep proportions</option>
-          <option value="square" <%= "selected" if local_assigns[:square] %>>Square</option>
-        </select>
-      </label>
-      <button type="button" class="cover-input-button" data-action="cover#resetCorners">Reset corners</button>
-      <button type="button" class="cover-input-button" data-cover-target="previewButton" data-action="cover#previewCrop">Preview crop</button>
-      <button type="button" class="cover-input-button" hidden data-cover-target="originalButton" data-action="cover#useOriginal">Use original photo</button>
-    </div>
-
+    <details data-cover-target="adjustments">
+      <summary>Adjust crop</summary>
+      <p class="cover-input-help" data-cover-target="hint"></p>
+      <div class="cover-input-photo" data-cover-target="stage">
+        <canvas role="img" aria-label="Photo with the four crop corners marked" data-cover-target="photo"></canvas>
+        <% ["Top left", "Top right", "Bottom right", "Bottom left"].each_with_index do |name, index| %>
+          <button type="button" class="cover-input-corner" aria-label="<%= name %> crop corner"
+                  data-index="<%= index %>" data-name="<%= name %>" data-cover-target="corner"
+                  data-action="pointerdown->cover#beginDrag pointermove->cover#drag lostpointercapture->cover#endDrag keydown->cover#nudge"></button>
+        <% end %>
+      </div>
+      <div class="cover-input-actions">
+        <label class="cover-input-shape">
+          Crop shape
+          <select data-cover-target="shape" data-action="change->cover#invalidateCrop">
+            <option value="natural" <%= "selected" unless local_assigns[:square] %>>Keep proportions</option>
+            <option value="square" <%= "selected" if local_assigns[:square] %>>Square</option>
+          </select>
+        </label>
+        <button type="button" class="cover-input-button" data-action="cover#resetCorners">Reset corners</button>
+        <button type="button" class="cover-input-button" data-cover-target="previewButton" data-action="cover#previewCrop">Preview crop</button>
+      </div>
+    </details>
     <div class="cover-input-result" hidden data-cover-target="result">
       <img alt="Straightened crop preview" data-cover-target="resultImage">
-      <button type="button" class="cover-input-button" data-action="cover#useCrop">Use this crop</button>
+      <button type="button" class="cover-input-button" data-cover-target="useButton" data-action="cover#useCrop">Use this crop</button>
     </div>
+    <button type="button" class="cover-input-button cover-input-original" hidden
+            data-cover-target="originalButton" data-action="cover#useOriginal">Use original photo</button>
   </div>
 </div>

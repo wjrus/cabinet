@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { coverOutputSize, findCoverCorners, isCoverQuadrilateral, warpCover } from "../../app/javascript/cover_geometry.js"
+import { coverOutputSize, detectCover, isCoverQuadrilateral, warpCover } from "../../app/javascript/cover_geometry.js"
 
 test("finds a sleeve's edges around a textured image", () => {
   const outline = [[52, 32], [259, 53], [232, 213], [62, 202]]
@@ -14,9 +14,10 @@ test("finds a sleeve's edges around a textured image", () => {
     return [tone, tone, tone]
   })
 
-  const result = findCoverCorners(photo)
+  const result = detectCover(photo)
   assert.ok(result)
-  result.forEach(([x, y], index) => {
+  assert.equal(result.confident, true)
+  result.corners.forEach(([x, y], index) => {
     const [expectedX, expectedY] = outline[index]
     assert.ok(Math.abs(x * (photo.width - 1) - expectedX) <= 6, `x coordinate at corner ${index}: ${x}`)
     assert.ok(Math.abs(y * (photo.height - 1) - expectedY) <= 6, `y coordinate at corner ${index}: ${y}`)
@@ -26,8 +27,19 @@ test("finds a sleeve's edges around a textured image", () => {
 test("declines to crop photos without four visible edges", () => {
   const uniform = image(120, 180, () => [30, 40, 50])
   const clipped = image(160, 120, (x, y) => x < 130 && y > 10 && y < 110 ? [230, 230, 230] : [20, 20, 20])
-  assert.equal(findCoverCorners(uniform), null)
-  assert.equal(findCoverCorners(clipped), null)
+  assert.equal(detectCover(uniform), null)
+  assert.equal(detectCover(clipped), null)
+})
+
+test("only suggests an excessively wide or low-contrast crop", () => {
+  const wide = image(180, 150, (x, y) =>
+    x > 15 && x < 164 && y > 38 && y < 112 ? [200, 200, 200] : [50, 50, 50]
+  )
+  const lowContrast = image(180, 180, (x, y) =>
+    x > 25 && x < 155 && y > 25 && y < 155 ? [130, 130, 130] : [103, 103, 103]
+  )
+  assert.equal(detectCover(wide)?.confident, false)
+  assert.equal(detectCover(lowContrast)?.confident, false)
 })
 
 test("accepts a convex crop and rejects crossing and degenerate corners", () => {
