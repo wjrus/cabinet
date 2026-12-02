@@ -1,16 +1,20 @@
 <!DOCTYPE html>
 <html lang="en">
   <head>
+    <meta charset="utf-8">
     <title><%= content_for?(:title) ? "#{yield(:title)} · Cabinet" : "Cabinet" %></title>
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="turbo-cache-control" content="no-cache">
-    <meta name="theme-color" content="#20241c">
+    <meta name="theme-color" content="#f4f6f3">
     <%= favicon_link_tag "/favicon.ico" %>
     <%= csrf_meta_tags %>
     <%= csp_meta_tag %>
-    <%= stylesheet_link_tag "application", "cover", "music_lookup", "audio", "schema_builder", "collection_formats", "data-turbo-track": "reload" %>
+    <%= stylesheet_link_tag "application", "cover", "music_lookup", "audio", "schema_builder", "collection_formats",
+          "browse", "item_detail", "admin", "data-turbo-track": "reload" %>
     <%= javascript_importmap_tags %>
   </head>
+  <% browse_current = current_page?(root_path) ? "page" : "location" if %w[collections items].include?(controller_path) %>
+  <% admin_current = current_page?(admin_root_path) ? "page" : "location" if controller_path.start_with?("admin/") %>
   <body>
     <a class="skip-link" href="#main">Skip to content</a>
     <header class="site-header">
@@ -18,10 +22,10 @@
         <%= link_to root_path, class: "wordmark" do %>
           <span class="brand-mark" aria-hidden="true"></span>Cabinet
         <% end %>
-        <nav aria-label="Main navigation">
-          <%= link_to "Browse", root_path, aria: { current: ("page" if current_page?(root_path)) } %>
+        <nav class="site-nav" aria-label="Main navigation">
+          <%= link_to "Browse", root_path, class: "site-nav-link", aria: { current: browse_current } %>
           <% if current_admin %>
-            <%= link_to "Admin", admin_root_path, aria: { current: ("page" if current_page?(admin_root_path)) } %>
+            <%= link_to "Admin", admin_root_path, class: "site-nav-link", aria: { current: admin_current } %>
             <%= button_to "Sign out", session_path, method: :delete, class: "nav-button" %>
           <% else %>
             <%= link_to "Sign in", new_session_path, class: "nav-button" %>
@@ -42,7 +46,6 @@
     </main>
     <footer class="shell site-footer">
       <%= link_to "Cabinet", root_path %>
-      <span>Collection catalog</span>
     </footer>
   </body>
 </html>

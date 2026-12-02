@@ -1,14 +1,15 @@
 .format-choices-editor {
   min-width: 0;
   margin: 0;
-  padding: .8rem;
+  padding: .75rem .85rem;
   border: 1px solid var(--line);
-  border-radius: .45rem;
+  border-radius: var(--radius-sm);
+  background: var(--paper);
 }
 
 .format-choices-editor summary {
   cursor: pointer;
-  font-weight: 600;
+  font-weight: 680;
 }
 
 .format-choice-count {

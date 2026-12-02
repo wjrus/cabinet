@@ -1,7 +1,11 @@
-<%= form_with url: destination, method: :get, class: "item-filters" do |form| %>
+<%= form_with url: destination, method: :get, class: ["item-filters", ("has-format" if listing.formats.any?)],
+      role: "search", aria: { label: "Find items" } do |form| %>
   <div class="field search-field">
     <%= form.label :q, "Search" %>
-    <%= form.search_field :q, value: listing.query, maxlength: 160, placeholder: "Title, creator, barcode…" %>
+    <div class="filter-search">
+      <span class="filter-search-icon" aria-hidden="true"></span>
+      <%= form.search_field :q, value: listing.query, maxlength: 160, placeholder: "Title, creator, barcode…" %>
+    </div>
   </div>
   <% if listing.formats.any? %>
     <div class="field">
@@ -13,5 +17,10 @@
     <%= form.label :sort, "Sort" %>
     <%= form.select :sort, options_for_select(ItemListing::SORTS.invert, listing.sort) %>
   </div>
-  <%= form.submit "Apply", class: "button" %>
+  <div class="filter-actions">
+    <%= form.submit "Apply", class: "button" %>
+    <% if listing.query.present? || listing.format.present? || listing.sort != ItemListing::SORTS.keys.first %>
+      <%= link_to "Clear", destination, class: "filter-clear" %>
+    <% end %>
+  </div>
 <% end %>

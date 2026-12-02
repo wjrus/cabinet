@@ -1,29 +1,31 @@
 <% use_title "Collections" %>
-<div class="shelf-hero">
-  <div class="shell shelf-hero-inner">
-    <div>
+<div class="shell browse-home">
+  <header class="browse-hero">
+    <div class="browse-hero-copy">
       <h1>Collections</h1>
-    </div>
-    <div class="shelf-pattern" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
-  </div>
-</div>
-<section class="shell content-section" aria-label="Collections">
-  <% if @collections.any? %>
-    <div class="collection-grid">
-      <% @collections.each do |collection| %>
-        <%= render "shared/collection_card", collection: collection, destination: collection_path(collection.slug), admin: false %>
-      <% end %>
-    </div>
-  <% else %>
-    <div class="empty-state">
-      <h2>No published collections yet</h2>
-      <% if current_admin %>
-        <p>Choose a collection in the admin workspace to make it available here.</p>
-        <%= link_to "Open admin", admin_root_path, class: "button primary" %>
+      <% if @collections.any? %>
+        <p class="browse-hero-count"><%= pluralize(@collections.size, "published collection") %></p>
       <% else %>
-        <p>Public collections will appear here once they’re published.</p>
-        <%= link_to "Sign in to manage collections", new_session_path, class: "button" %>
+        <p>No published collections yet.</p>
+        <% if current_admin %>
+          <%= link_to "Open admin", admin_root_path, class: "button primary" %>
+        <% else %>
+          <%= link_to "Sign in to manage collections", new_session_path, class: "button primary" %>
+        <% end %>
       <% end %>
     </div>
+    <div class="browse-montage <%= "browse-montage-empty" if @hero_cover_ids.empty? %>" aria-hidden="true">
+      <% @hero_cover_ids.each_with_index do |item_id, index| %>
+        <%= image_tag cover_asset_path(item_id, size: :thumb), alt: "", decoding: "async", fetchpriority: ("high" if index.zero?) %>
+      <% end %>
+    </div>
+  </header>
+
+  <% if @collections.any? %>
+    <section class="browse-collection-grid" aria-label="Published collections">
+      <% @collections.each do |collection| %>
+        <%= render "card", collection: collection, cover_id: @cover_ids_by_collection.fetch(collection.id, []).first %>
+      <% end %>
+    </section>
   <% end %>
-</section>
+</div>

@@ -7,10 +7,10 @@
   <%= hidden_field_tag "collection[schema_fields_present]", "1", id: nil %>
 
   <div class="schema-builder-heading">
-    <h2 id="schema-builder-heading">Custom fields</h2>
+    <h3 id="schema-builder-heading">Custom fields</h3>
     <button type="button" class="button" hidden data-schema-fields-target="addButton" data-action="schema-fields#add">Add field</button>
   </div>
-  <p class="field-help">Add details specific to this collection. A field’s type is fixed after it is saved. Archiving hides a field and keeps its values.</p>
+  <p class="field-help">A saved field’s type stays fixed. Archive a field to hide it and keep its values.</p>
 
   <p class="schema-builder-empty field-help" <%= "hidden" if active_rows.any? %> data-schema-fields-target="empty">There are no active custom fields.</p>
   <ul class="schema-builder-list" role="list" aria-label="Active custom fields" <%= "hidden" if active_rows.empty? %> data-schema-fields-target="activeList">
@@ -21,7 +21,7 @@
 
   <section class="schema-builder-archives" aria-labelledby="schema-archives-heading" <%= "hidden" if archived_rows.empty? %>
            data-schema-fields-target="archives">
-    <h3 id="schema-archives-heading">Archived fields</h3>
+    <h4 id="schema-archives-heading">Archived fields</h4>
     <ul class="schema-builder-list" role="list" aria-labelledby="schema-archives-heading" data-schema-fields-target="archivedList">
       <% archived_rows.each do |field, index| %>
         <%= render "schema_field", field: field, index: index %>

@@ -1,20 +1,32 @@
 <% use_title "Catalog admin" %>
-<div class="shell">
-  <header class="page-intro admin-intro">
+<div class="shell admin-page">
+  <header class="page-intro admin-toolbar">
     <h1>Catalog</h1>
     <%= link_to "New collection", new_admin_collection_path, class: "button primary" %>
   </header>
-  <section class="content-section" aria-label="Managed collections">
+
+  <section class="admin-sheet" aria-labelledby="managed-collections-heading">
+    <header class="admin-sheet-heading">
+      <h2 id="managed-collections-heading">Collections</h2>
+    </header>
     <% if @collections.any? %>
-      <div class="collection-grid">
+      <ul class="admin-collection-list" role="list">
         <% @collections.each do |collection| %>
-          <%= render "shared/collection_card", collection: collection, destination: admin_collection_path(collection), admin: true %>
+          <li>
+            <%= link_to admin_collection_path(collection), class: "admin-collection-link" do %>
+              <span class="admin-row-label">
+                <strong><%= collection.name %></strong>
+                <% if collection.description.present? %><span class="admin-row-detail"><%= truncate(collection.description, length: 128) %></span><% end %>
+              </span>
+              <span class="admin-collection-count"><%= preset_label(collection) %> · <%= pluralize(collection.items_count, "item") %></span>
+              <span class="admin-status" data-visibility="<%= collection.visibility %>"><%= collection.visibility.humanize %></span>
+            <% end %>
+          </li>
         <% end %>
-      </div>
+      </ul>
     <% else %>
-      <div class="empty-state">
-        <h2>Start your first collection</h2>
-        <p>Choose a music, books, or general preset. You can tailor each collection’s fields.</p>
+      <div class="admin-sheet-empty">
+        <p>Start with a preset. You can edit its fields and formats later.</p>
         <div class="actions">
           <%= link_to "Music collection", new_admin_collection_path(preset: :music), class: "button" %>
           <%= link_to "Book collection", new_admin_collection_path(preset: :books), class: "button" %>

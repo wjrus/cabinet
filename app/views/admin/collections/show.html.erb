@@ -1,40 +1,47 @@
 <% use_title @collection.name %>
-<div class="shell">
-  <header class="page-intro admin-intro">
-    <div>
+<div class="shell admin-page">
+  <header class="page-intro admin-toolbar">
+    <div class="admin-heading">
       <nav aria-label="Breadcrumb" class="breadcrumbs"><%= link_to "Catalog", admin_root_path %></nav>
       <h1><%= @collection.name %></h1>
-      <p class="collection-status">
-        <span class="collection-details"><%= preset_label(@collection) %> · <%= pluralize(@collection.items_count, "item") %></span>
-        <span class="pill <%= 'published' if @collection.visibility_public? %>"><%= @collection.visibility.humanize %></span>
+      <div class="admin-collection-meta">
+        <span class="admin-status" data-visibility="<%= @collection.visibility %>"><%= @collection.visibility.humanize %></span>
+        <span><%= preset_label(@collection) %> · <%= pluralize(@collection.items_count, "item") %></span>
         <% if @collection.visibility_public? %><%= link_to "View public collection", collection_path(@collection.slug) %><% end %>
-      </p>
+      </div>
     </div>
     <div class="actions">
       <%= link_to "Settings", edit_admin_collection_path(@collection), class: "button" %>
       <%= link_to "Add item", new_admin_collection_item_path(@collection), class: "button primary" %>
     </div>
   </header>
-  <section class="content-section" aria-label="Manage items">
+
+  <section class="admin-results" aria-labelledby="admin-items-heading">
     <%= render "shared/item_filters", listing: @listing, destination: admin_collection_path(@collection) %>
-    <% if @listing.items.any? %>
-      <ul class="admin-item-list" role="list">
-        <% @listing.items.each do |item| %>
-          <li>
-            <%= link_to edit_admin_collection_item_path(@collection, item), class: "admin-item-link" do %>
-              <div class="mini-cover"><%= cover_thumbnail(item) %></div>
-              <div><strong><%= item.title %></strong><% if item.creator.present? %><span><%= item.creator %></span><% end %></div>
-              <div class="admin-item-format"><%= [item.format.presence, item.year].compact.join(" · ") %></div>
-            <% end %>
-          </li>
-        <% end %>
-      </ul>
-    <% else %>
-      <div class="empty-state">
-        <h2><%= @collection.items_count.zero? ? "No items in this collection yet" : "No items match these filters" %></h2>
-        <% if @collection.items_count.zero? %><%= link_to "Add the first item", new_admin_collection_item_path(@collection), class: "button" %><% end %>
-      </div>
-    <% end %>
+    <div class="admin-sheet">
+      <header class="admin-sheet-heading"><h2 id="admin-items-heading">Items</h2></header>
+      <% if @listing.items.any? %>
+        <ul class="admin-item-list" role="list">
+          <% @listing.items.each do |item| %>
+            <li>
+              <%= link_to edit_admin_collection_item_path(@collection, item), class: "admin-item-link" do %>
+                <span class="mini-cover"><%= cover_thumbnail(item) %></span>
+                <span class="admin-row-label">
+                  <strong><%= item.title %></strong>
+                  <% if item.creator.present? %><span class="admin-row-detail"><%= item.creator %></span><% end %>
+                </span>
+                <% if item.format.present? || item.year %><span class="admin-item-format"><%= [item.format.presence, item.year].compact.join(" · ") %></span><% end %>
+              <% end %>
+            </li>
+          <% end %>
+        </ul>
+      <% else %>
+        <div class="admin-sheet-empty">
+          <p><%= @collection.items_count.zero? ? "No items in this collection yet." : "No items match these filters." %></p>
+          <% if @collection.items_count.zero? %><%= link_to "Add the first item", new_admin_collection_item_path(@collection), class: "button" %><% end %>
+        </div>
+      <% end %>
+    </div>
     <%= render "shared/pagination", listing: @listing, destination: admin_collection_path(@collection) %>
   </section>
 </div>

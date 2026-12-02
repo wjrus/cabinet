@@ -1,8 +1,9 @@
 <% use_title "Sign in" %>
 <div class="shell auth-page">
-  <section class="form-panel auth-panel">
-    <h1>Sign in</h1>
-    <p>Manage collections and catalog items.</p>
+  <section class="form-panel auth-panel" aria-labelledby="sign-in-heading">
+    <span class="brand-mark" aria-hidden="true"></span>
+    <h1 id="sign-in-heading">Sign in</h1>
+    <p>Manage your collections and catalog items.</p>
     <% if GoogleSignIn.configured? %>
       <%= button_to "Sign in with Google", "/auth/google_oauth2", class: "button primary", form: { data: { turbo: false } } %>
     <% elsif GoogleSignIn.password_enabled? %>
@@ -18,7 +19,7 @@
         <%= form.submit "Sign in", class: "button primary" %>
       <% end %>
     <% else %>
-      <p>Google sign-in is temporarily unavailable.</p>
+      <p class="auth-feedback">Google sign-in is temporarily unavailable.</p>
     <% end %>
   </section>
 </div>

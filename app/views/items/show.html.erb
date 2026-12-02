@@ -1,46 +1,78 @@
 <% use_title @item.title %>
-<div class="shell detail-page">
-  <nav aria-label="Breadcrumb" class="breadcrumbs"><%= link_to "Collections", root_path %><%= link_to @collection.name, collection_path(@collection.slug) %></nav>
-  <div class="detail-columns">
-    <header class="detail-intro">
+<%
+  covers = []
+  covers << [ "front", "Front cover", cover_asset_path(@item, size: :detail) ] if @item.cover.attached?
+  covers << [ "back", "Back cover", cover_asset_path(@item, size: :detail, side: :back) ] if @item.back_cover.attached?
+  details = [["Format", @item.format], ["Year", @item.year], ["Barcode", @item.barcode]]
+  @collection.active_fields.each { |field| details << [field.fetch("label"), @item.field_values[field.fetch("key")]] }
+  details.select! { |_, value| value.present? }
+  tracks = @item.tracks
+  source = @item.source_link
+%>
+
+<article class="shell item-view">
+  <nav aria-label="Breadcrumb" class="breadcrumbs">
+    <%= link_to "Collections", root_path %>
+    <%= link_to @collection.name, collection_path(@collection.slug) %>
+  </nav>
+
+  <div class="item-view-layout<%= " item-view-with-cover" if covers.any? %>">
+    <header class="item-view-intro">
       <h1><%= @item.title %></h1>
-      <% if @item.creator.present? %><p class="detail-creator"><%= @item.creator %></p><% end %>
+      <% if @item.creator.present? %><p class="item-view-creator"><%= @item.creator %></p><% end %>
     </header>
 
-    <div class="sleeve-gallery">
-      <% if @item.cover.attached? %>
-        <figure><%= image_tag cover_asset_path(@item, size: :detail), alt: "Front cover of #{@item.title}", decoding: "async" %></figure>
-      <% elsif !@item.back_cover.attached? %>
-        <div class="detail-empty-image"><%= cover_thumbnail(@item) %></div>
-      <% end %>
-      <% if @item.back_cover.attached? %>
-        <figure>
-          <%= image_tag cover_asset_path(@item, size: :detail, side: :back), alt: "Back cover of #{@item.title}", loading: "lazy", decoding: "async" %>
-          <figcaption>Back cover</figcaption>
-        </figure>
-      <% end %>
-    </div>
+    <% if covers.any? %>
+      <section class="item-cover-gallery" aria-label="Cover photos" <% if covers.size > 1 %>data-controller="cover-gallery"<% end %>>
+        <% if covers.size > 1 %>
+          <div class="item-cover-switch" role="group" aria-label="Cover side" hidden data-cover-gallery-target="controls">
+            <% covers.each_with_index do |(side, label), index| %>
+              <button type="button" aria-controls="item-cover-<%= side %>" aria-pressed="<%= index.zero? %>"
+                      data-cover-gallery-target="button" data-action="cover-gallery#select"><%= label %></button>
+            <% end %>
+          </div>
+        <% end %>
 
-    <article class="detail-notes">
-      <% details = [["Format", @item.format], ["Year", @item.year], ["Barcode", @item.barcode]] %>
-      <% @collection.active_fields.each { |field| details << [field.fetch("label"), @item.field_values[field.fetch("key")]] } %>
-      <% if details.any? { |_, value| value.present? } %>
-        <dl class="item-details">
-          <% details.each do |label, value| %>
-            <% if value.present? %><div><dt><%= label %></dt><dd><%= value %></dd></div><% end %>
+        <% covers.each_with_index do |(side, label, url), index| %>
+          <figure class="item-cover-figure" id="item-cover-<%= side %>" data-cover-gallery-target="figure">
+            <div class="item-cover-frame">
+              <%= image_tag url, alt: "#{label} of #{@item.title}", decoding: "async",
+                    loading: ("lazy" if index.positive?), fetchpriority: ("high" if index.zero?) %>
+            </div>
+            <figcaption><%= label %></figcaption>
+          </figure>
+        <% end %>
+      </section>
+    <% end %>
+
+    <div class="item-view-information">
+      <% if details.any? || @item.description.present? || source %>
+        <section class="item-view-panel" aria-labelledby="item-information-heading">
+          <h2 id="item-information-heading">Details</h2>
+          <% if details.any? %>
+            <dl class="item-view-details">
+              <% details.each do |label, value| %>
+                <div><dt><%= label %></dt><dd><%= value %></dd></div>
+              <% end %>
+            </dl>
           <% end %>
-        </dl>
-      <% end %>
-
-      <% if @item.description.present? %><p class="long-text detail-description"><%= @item.description %></p><% end %>
-      <% if (url = @item.source_link) %><p><%= link_to "View source record", url.to_s, rel: "noopener noreferrer" %></p><% end %>
-      <% if @item.tracks.any? %>
-        <section class="tracklist" aria-labelledby="tracklist-heading">
-          <h2 id="tracklist-heading">Tracklist</h2>
-          <ol role="list"><% @item.tracks.each do |track| %><li><%= track %></li><% end %></ol>
+          <% if @item.description.present? %><p class="long-text item-view-description"><%= @item.description %></p><% end %>
+          <% if source %>
+            <p class="item-view-source"><%= link_to "View source record", source.to_s, rel: "noopener noreferrer" %></p>
+          <% end %>
         </section>
       <% end %>
+
+      <% if tracks.any? %>
+        <section class="item-view-panel" aria-labelledby="tracklist-heading">
+          <h2 id="tracklist-heading">Tracklist</h2>
+          <ol class="item-view-tracks" role="list">
+            <% tracks.each do |track| %><li><%= track %></li><% end %>
+          </ol>
+        </section>
+      <% end %>
+
       <%= render "items/audio_player", item: @item %>
-    </article>
+    </div>
   </div>
-</div>
+</article>

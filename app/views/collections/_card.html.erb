@@ -1,0 +1,14 @@
+<article class="browse-collection-card browse-collection-<%= collection.preset %>">
+  <div class="browse-collection-art <%= "browse-collection-art-empty" unless cover_id %>" aria-hidden="true">
+    <% if cover_id %>
+      <%= image_tag cover_asset_path(cover_id, size: :thumb), alt: "", loading: "lazy", decoding: "async" %>
+    <% end %>
+  </div>
+  <div class="browse-collection-card-body">
+    <h2><%= link_to collection.name, collection_path(collection.slug) %></h2>
+    <p class="browse-collection-meta"><%= preset_label(collection) %> · <%= pluralize(collection.items_count, "item") %></p>
+    <% if collection.description.present? %>
+      <p class="browse-collection-summary"><%= truncate(collection.description, length: 160) %></p>
+    <% end %>
+  </div>
+</article>

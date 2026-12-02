@@ -4,9 +4,12 @@
 
 .cover-input-help,
 .cover-input-status {
-  font-size: 0.9rem;
+  color: var(--muted);
+  font-size: .875rem;
   margin: 0.4rem 0 0.65rem;
 }
+
+.cover-input > label { font-weight: 690; }
 
 .cover-input-status:empty {
   margin: 0;
@@ -17,6 +20,7 @@
   margin-top: 0.5rem;
   max-height: 7rem;
   max-width: 9rem;
+  border-radius: var(--radius-sm);
   object-fit: contain;
 }
 
@@ -29,23 +33,32 @@
 
 .cover-input input[type="file"] {
   max-width: 100%;
+  min-height: 2.55rem;
+  font-size: .875rem;
+}
+
+.cover-input input[type="file"]::file-selector-button { margin-inline-end: .55rem; }
+
+.cover-input-button, .cover-input input[type="file"]::file-selector-button {
+  min-height: 2.55rem;
+  padding: .45rem .72rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: .875rem;
+  font-weight: 670;
+  line-height: 1.25;
+  cursor: pointer;
 }
 
 .cover-input-button {
   appearance: none;
-  background: transparent;
-  border: 1px solid currentColor;
-  border-radius: 0.35rem;
-  color: inherit;
-  cursor: pointer;
-  font: inherit;
-  line-height: 1.2;
-  min-height: 2.75rem;
-  padding: 0.55rem 0.85rem;
 }
 
-.cover-input-button:hover {
-  background: color-mix(in srgb, currentColor 7%, transparent);
+.cover-input-button:hover, .cover-input input[type="file"]::file-selector-button:hover {
+  background: var(--surface-subtle);
 }
 
 .cover-input-button:disabled {
@@ -54,8 +67,9 @@
 }
 
 .cover-input-editor {
-  border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
-  border-radius: 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
   margin-top: 0.75rem;
   padding: 1rem;
 }
