@@ -3,9 +3,9 @@
   <header class="page-intro admin-intro">
     <div>
       <nav aria-label="Breadcrumb" class="breadcrumbs"><%= link_to "Catalog", admin_root_path %></nav>
-      <p class="eyebrow"><%= preset_label(@collection) %> · <%= pluralize(@collection.items_count, "item") %></p>
       <h1><%= @collection.name %></h1>
       <p class="collection-status">
+        <span class="collection-details"><%= preset_label(@collection) %> · <%= pluralize(@collection.items_count, "item") %></span>
         <span class="pill <%= 'published' if @collection.visibility_public? %>"><%= @collection.visibility.humanize %></span>
         <% if @collection.visibility_public? %><%= link_to "View public collection", collection_path(@collection.slug) %><% end %>
       </p>

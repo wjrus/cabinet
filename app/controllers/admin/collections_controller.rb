@@ -12,7 +12,6 @@ module Admin
 
     def new
       @collection = Collection.new(preset: Collection.presets.key?(params[:preset]) ? params[:preset] : :general)
-      @collection.field_lines = Collection::PRESET_FIELDS.fetch(@collection.preset)
     end
 
     def create
@@ -20,7 +19,7 @@ module Admin
       if @collection.save
         redirect_to admin_collection_path(@collection), notice: "Collection created.", status: :see_other
       else
-        render :new, status: :unprocessable_entity
+        render :new, formats: [ :html ], status: :unprocessable_content
       end
     end
 
@@ -28,10 +27,11 @@ module Admin
     end
 
     def update
-      if @collection.update(collection_params)
+      attributes = collection_params
+      if @collection.with_lock { @collection.update(attributes) }
         redirect_to admin_collection_path(@collection), notice: "Collection updated.", status: :see_other
       else
-        render :edit, status: :unprocessable_entity
+        render :edit, formats: [ :html ], status: :unprocessable_content
       end
     end
 
@@ -47,7 +47,12 @@ module Admin
     end
 
     def collection_params
-      params.expect(collection: %i[name slug description visibility preset field_lines])
+      attributes = params.expect(collection: [
+        :name, :slug, :description, :visibility, :preset, :schema_fields_present,
+        { schema_fields: [ [ :key, :label, :kind, :archived, :options ] ], format_choices: [] }
+      ])
+      attributes[:schema_fields] ||= [] if attributes.delete(:schema_fields_present) == "1"
+      attributes
     end
   end
 end

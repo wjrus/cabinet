@@ -21,11 +21,12 @@
     <%= form.select :visibility, [["Private · Admin only", "private"], ["Public · Anyone can browse", "public"]], {}, aria: { describedby: "collection-visibility-help" } %>
     <p class="field-help" id="collection-visibility-help">Public collections show item details, photos, and any audio you mark public. Private notes stay in admin.</p>
   </div>
-  <div class="field">
-    <%= form.label :field_lines, "Custom fields" %>
-    <%= form.text_area :field_lines, rows: 5, aria: { describedby: "collection-field-help" } %>
-    <p class="field-help" id="collection-field-help">Enter one label per line. Existing fields show as <code>key | Label</code>. Keep the key when renaming a label to preserve its values. Removed fields are hidden, and restoring their keys recovers their values.</p>
-  </div>
+  <section class="form-section" aria-labelledby="collection-fields-heading">
+    <h2 id="collection-fields-heading">Item fields</h2>
+    <p class="field-help">Each item has a title, <%= collection.music? ? "artist" : collection.books? ? "author" : "creator" %>, format, year, barcode, source URL, description, and private notes.<%= " Music items also have a tracklist." if collection.music? %></p>
+    <%= render "format_choices", collection: collection %>
+    <%= render "schema_fields", collection: collection %>
+  </section>
   <div class="actions">
     <%= form.submit collection.persisted? ? "Save settings" : "Create collection", class: "button primary" %>
     <%= link_to "Cancel", collection.persisted? ? admin_collection_path(collection) : admin_root_path, class: "button" %>

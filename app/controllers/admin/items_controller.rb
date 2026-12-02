@@ -38,9 +38,9 @@ module Admin
       attributes = params.expect(item: [
         :title, :creator, :format, :custom_format, :year, :barcode, :source_url, :description, :private_notes, :tracklist,
         :cover, :back_cover, :remove_cover, :remove_back_cover,
-        { field_values: @collection.field_definitions.pluck("key") }
+        { field_values: @collection.active_fields.pluck("key") }
       ])
-      if @collection.music? && attributes[:format] == MusicFormat::CUSTOM
+      if attributes[:format] == MusicFormat::CUSTOM && (@collection.music? || @collection.effective_format_choices.any?)
         attributes[:format] = attributes[:custom_format].to_s
       end
       @item.assign_attributes(attributes.except(:custom_format, :field_values, :cover, :back_cover, :remove_cover, :remove_back_cover))
@@ -51,7 +51,7 @@ module Admin
       if media_valid && @item.save
         redirect_to edit_admin_collection_item_path(@collection, @item), notice: notice, status: :see_other
       else
-        render view, status: :unprocessable_entity
+        render view, formats: [ :html ], status: :unprocessable_content
       end
     end
 

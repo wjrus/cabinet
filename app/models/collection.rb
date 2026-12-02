@@ -1,9 +1,14 @@
 class Collection < ApplicationRecord
   FIELD_KEY = /\A[a-z0-9][a-z0-9_]{0,39}\z/
+  FIELD_KINDS = %w[text number date choice].freeze
+  MAX_ACTIVE_FIELDS = 24
+  MAX_FIELDS = 100
+  MAX_FIELD_OPTIONS = 40
+  MAX_OPTION_LENGTH = 120
+  MAX_FORMAT_CHOICES = 24
   PRESET_FIELDS = {
-    "general" => "",
-    "music" => "label | Label\ncatalog_number | Catalog number\ncountry | Country\npressing | Pressing",
-    "books" => "publisher | Publisher\nisbn | ISBN\nedition | Edition"
+    "music" => { "label" => "Label", "catalog_number" => "Catalog number", "country" => "Country", "pressing" => "Pressing" },
+    "books" => { "publisher" => "Publisher", "isbn" => "ISBN", "edition" => "Edition" }
   }.freeze
 
   has_many :items, dependent: :destroy, inverse_of: :collection
@@ -13,6 +18,13 @@ class Collection < ApplicationRecord
 
   normalizes :name, with: ->(name) { name.strip }
   normalizes :slug, with: ->(slug) { slug.strip.downcase }
+  normalizes :format_choices, with: ->(choices) {
+    if choices.is_a?(Array)
+      choices.map { |choice| choice.is_a?(String) ? choice.strip : choice }.reject { |choice| choice == "" }
+    else
+      choices
+    end
+  }
   validates :name, presence: true, length: { maximum: 100 }
   validates :slug, presence: true, uniqueness: true, length: { maximum: 100 },
     format: { with: /\A[a-z0-9]+(?:-[a-z0-9]+)*\z/, message: "can contain letters, numbers and hyphens" }
@@ -20,21 +32,32 @@ class Collection < ApplicationRecord
 
   before_validation :set_initial_slug, on: :create
   validate :validate_field_definitions
+  validate :validate_format_choices
+  after_save :clear_schema_draft
 
-  def field_lines
-    @field_lines || field_definitions.map { |field| "#{field.fetch("key")} | #{field.fetch("label")}" }.join("\n")
+  def schema_fields
+    return @schema_fields if @schema_fields
+    return preset_fields if new_record? && field_definitions.empty?
+
+    field_definitions.map { |field| normalize_field(field) }
   end
 
-  def field_lines=(text)
-    @field_lines = text.to_s
-    self.field_definitions = @field_lines.lines.filter_map do |line|
-      next if line.blank?
+  def schema_fields=(rows)
+    rows = rows.to_h.values unless rows.is_a?(Array)
+    @schema_limit_exceeded = rows.size > MAX_FIELDS
+    @schema_fields = rows.first(MAX_FIELDS).map { |row| normalize_field(row.to_h.stringify_keys) }
+  end
 
-      key, label = line.split("|", 2).map(&:strip)
-      label ||= key
-      key = label.parameterize(separator: "_") unless line.include?("|")
-      { "key" => key, "label" => label }
-    end
+  def active_fields
+    schema_fields.reject { |field| field["archived"] }
+  end
+
+  def effective_format_choices
+    format_choices || (music? ? MusicFormat::MUSICBRAINZ_BY_CHOICE.keys : [])
+  end
+
+  def reload(...)
+    super.tap { clear_schema_draft }
   end
 
   private
@@ -44,12 +67,94 @@ class Collection < ApplicationRecord
   end
 
   def validate_field_definitions
-    if field_definitions.size > 24
-      errors.add(:field_lines, "can contain up to 24 fields")
-    elsif field_definitions.any? { |field| !FIELD_KEY.match?(field["key"]) || !field["label"].length.between?(1, 80) }
-      errors.add(:field_lines, "need a label and a key using up to 40 letters, numbers or underscores")
-    elsif field_definitions.pluck("key").uniq.size != field_definitions.size
-      errors.add(:field_lines, "must use a different key for every field")
+    fields = @schema_fields ? merge_schema_draft : schema_fields
+    if @schema_limit_exceeded || fields.size > MAX_FIELDS
+      errors.add(:schema_fields, "can contain up to #{MAX_FIELDS} fields including archived fields")
+    end
+    if fields.count { |field| !field["archived"] } > MAX_ACTIVE_FIELDS
+      errors.add(:schema_fields, "can contain up to #{MAX_ACTIVE_FIELDS} active fields")
+    end
+
+    keys = fields.pluck("key")
+    errors.add(:schema_fields, "contain an invalid internal key") unless keys.all? { |key| FIELD_KEY.match?(key) }
+    errors.add(:schema_fields, "must use a different key for every field") if keys.uniq.size != fields.size
+    fields.each { |field| validate_schema_field(field) }
+
+    if errors[:schema_fields].empty? && (@schema_fields || (new_record? && field_definitions.empty?))
+      self.field_definitions = fields
+    end
+  end
+
+  def merge_schema_draft
+    stored = (persisted? ? field_definitions_in_database.map { |field| normalize_field(field) } : preset_fields).index_by { |field| field.fetch("key") }
+    submitted = @schema_fields.map do |field|
+      key = field.fetch("key")
+      if key.blank?
+        field.merge("key" => "field_#{SecureRandom.hex(12)}")
+      else
+        existing = stored[key]
+        if existing.nil?
+          errors.add(:schema_fields, "contain an unknown field. Reload the collection settings and try again.")
+        elsif existing["kind"] != field["kind"]
+          errors.add(:schema_fields, "cannot change the type of #{existing.fetch("label")}")
+        end
+        field
+      end
+    end
+    submitted + stored.except(*submitted.pluck("key")).values
+  end
+
+  def validate_schema_field(field)
+    label = field.fetch("label")
+    errors.add(:schema_fields, "need a label up to 80 characters") unless label.length.between?(1, 80)
+    errors.add(:schema_fields, "must use a supported field type") unless FIELD_KINDS.include?(field["kind"])
+    return unless field["kind"] == "choice"
+
+    options = field.fetch("options")
+    unless options.size.between?(1, MAX_FIELD_OPTIONS) && options.all? { |option| option.length <= MAX_OPTION_LENGTH }
+      errors.add(:schema_fields, "need 1–#{MAX_FIELD_OPTIONS} choices of up to #{MAX_OPTION_LENGTH} characters for #{label.presence || "a choice field"}")
+    end
+    if options.map(&:downcase).uniq.size != options.size
+      errors.add(:schema_fields, "need distinct choices for #{label.presence || "a choice field"}")
+    end
+  end
+
+  def preset_fields
+    PRESET_FIELDS.fetch(preset, {}).map { |key, label| normalize_field({ "key" => key, "label" => label }) }
+  end
+
+  def normalize_field(field)
+    kind = field.fetch("kind", "text").to_s
+    options = case field["options"]
+    when Array then field["options"]
+    when String then field["options"].each_line
+    else []
+    end
+    {
+      "key" => field["key"].to_s,
+      "label" => field["label"].to_s.strip,
+      "kind" => kind,
+      "archived" => [ true, "1" ].include?(field["archived"]),
+      "options" => kind == "choice" ? options.lazy.map { |option| option.to_s.strip }.reject(&:empty?).take(MAX_FIELD_OPTIONS + 1).force : []
+    }
+  end
+
+  def clear_schema_draft
+    @schema_fields = nil
+    @schema_limit_exceeded = false
+  end
+
+  def validate_format_choices
+    return if format_choices.nil?
+
+    unless format_choices.is_a?(Array) && format_choices.size <= MAX_FORMAT_CHOICES &&
+        format_choices.all? { |choice| choice.is_a?(String) && choice.length.between?(1, 160) && choice != MusicFormat::CUSTOM }
+      errors.add(:format_choices, "can contain up to #{MAX_FORMAT_CHOICES} format names of up to 160 characters")
+      return
+    end
+
+    if format_choices.map(&:downcase).uniq.size != format_choices.size
+      errors.add(:format_choices, "must use distinct format names")
     end
   end
 end

@@ -1,4 +1,7 @@
 class Item < ApplicationRecord
+  CUSTOM_FIELD_NUMBER = /\A[+-]?(?:\d+(?:\.\d+)?|\.\d+)\z/
+  CUSTOM_FIELD_DATE = /\A(?!0000)\d{4}-\d{2}-\d{2}\z/
+
   belongs_to :collection, counter_cache: true, inverse_of: :items
 
   has_one_attached :cover
@@ -65,7 +68,30 @@ class Item < ApplicationRecord
   def validate_field_values
     if field_values.values.any? { |value| !value.is_a?(String) || value.length > 500 }
       errors.add(:field_values, "must be 500 characters or fewer per field")
+      return
     end
+
+    collection&.active_fields&.each do |field|
+      key = field.fetch("key")
+      value = field_values[key]
+      next if value.blank?
+
+      message = case field.fetch("kind")
+      when "number"
+        "must be a decimal number of up to 40 characters" unless value.length <= 40 && CUSTOM_FIELD_NUMBER.match?(value)
+      when "date"
+        "must be a valid calendar date" unless valid_custom_field_date?(value)
+      when "choice"
+        unless field.fetch("options").include?(value) || field_values_in_database&.[](key) == value
+          "must be one of the listed options"
+        end
+      end
+      errors.add(:base, "#{field.fetch("label")} #{message}") if message
+    end
+  end
+
+  def valid_custom_field_date?(value)
+    CUSTOM_FIELD_DATE.match?(value) && Date.valid_date?(*value.split("-").map(&:to_i), Date::GREGORIAN)
   end
 
   def validate_source_url

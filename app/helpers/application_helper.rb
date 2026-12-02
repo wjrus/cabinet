@@ -5,16 +5,15 @@ module ApplicationHelper
     PRESET_LABELS.fetch(collection.preset)
   end
 
-  def music_format_options(format)
-    selected = MusicFormat.custom?(format) ? MusicFormat::CUSTOM : format
-    groups = MusicFormat::GROUPS.map do |group, choices|
-      options = choices.map do |choice, musicbrainz_formats|
-        [ choice, choice, { data: { musicbrainz_formats: musicbrainz_formats, vinyl_sleeve: (true if MusicFormat.vinyl_sleeve?(choice)) } } ]
-      end
-      [ group, options ]
+  def collection_format_options(choices, selected)
+    options = if choices == MusicFormat::MUSICBRAINZ_BY_CHOICE.keys
+      groups = MusicFormat::GROUPS.map { |group, formats| [ group, formats.keys.map { |choice| format_option(choice) } ] }
+      grouped_options_for_select(groups, selected)
+    else
+      options_for_select(choices.map { |choice| format_option(choice) }, selected)
     end
     safe_join([
-      grouped_options_for_select(groups, selected),
+      options,
       options_for_select([ [ "Other physical format", MusicFormat::CUSTOM ] ], selected)
     ])
   end
@@ -29,5 +28,14 @@ module ApplicationHelper
     else
       content_tag :span, item.title.first.to_s.upcase, class: "cover-placeholder", aria: { hidden: true }
     end
+  end
+
+  private
+
+  def format_option(choice)
+    [ choice, choice, { data: {
+      musicbrainz_formats: MusicFormat::MUSICBRAINZ_BY_CHOICE[choice],
+      vinyl_sleeve: (true if MusicFormat.vinyl_sleeve?(choice))
+    } } ]
   end
 end

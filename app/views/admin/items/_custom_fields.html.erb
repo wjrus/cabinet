@@ -1,0 +1,21 @@
+<% collection.active_fields.each do |field| %>
+  <% key = field.fetch("key") %>
+  <% name = "item[field_values][#{key}]" %>
+  <% id = "item_field_values_#{key}" %>
+  <% value = item.field_values[key] %>
+  <% kind = field.fetch("kind", "text") %>
+  <div class="field">
+    <%= label_tag id, field.fetch("label") %>
+    <% if kind == "number" %>
+      <%= number_field_tag name, value, id: id, step: "any" %>
+    <% elsif kind == "date" %>
+      <%= date_field_tag name, value, id: id %>
+    <% elsif kind == "choice" %>
+      <% saved_value = item.field_values_in_database&.[](key) %>
+      <% choices = field.fetch("options", []) | Array(saved_value.presence) %>
+      <%= select_tag name, options_for_select(choices, value), id: id, include_blank: "Choose an option" %>
+    <% else %>
+      <%= text_field_tag name, value, id: id, maxlength: 500 %>
+    <% end %>
+  </div>
+<% end %>

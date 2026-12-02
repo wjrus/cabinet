@@ -1,8 +1,8 @@
 <% use_title @collection.name %>
 <header class="page-intro shell">
   <nav aria-label="Breadcrumb" class="breadcrumbs"><%= link_to "Collections", root_path %></nav>
-  <p class="eyebrow"><%= preset_label(@collection) %> · <%= pluralize(@collection.items_count, "item") %></p>
   <h1><%= @collection.name %></h1>
+  <p class="collection-details"><%= preset_label(@collection) %> · <%= pluralize(@collection.items_count, "item") %></p>
   <% if @collection.description.present? %><p class="long-text"><%= @collection.description %></p><% end %>
 </header>
 <section class="shell content-section" aria-label="Collection items">

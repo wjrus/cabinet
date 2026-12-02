@@ -1,0 +1,22 @@
+<% choices = collection.effective_format_choices %>
+<%= tag.details class: "format-choices-editor", open: collection.errors[:format_choices].any?, data: {
+      controller: "format-choices", action: "input->format-choices#updateCount", format_choices_maximum_value: Collection::MAX_FORMAT_CHOICES
+    } do %>
+  <summary>Format choices <span class="format-choice-count" data-format-choices-target="count">(<%= choices.size %>)</span></summary>
+  <div class="format-choices-content">
+    <p class="field-help">Choose which formats appear in the item form. Existing items keep their saved formats.</p>
+    <%= hidden_field_tag "collection[format_choices][]", "", id: nil %>
+
+    <div class="format-choice-list" data-format-choices-target="list">
+      <% choices.each do |choice| %>
+        <%= render "admin/collections/format_choice_row", choice: choice %>
+      <% end %>
+    </div>
+
+    <template data-format-choices-target="rowTemplate">
+      <%= render "admin/collections/format_choice_row", choice: "" %>
+    </template>
+    <%= button_tag "Add format", type: "button", class: "button", hidden: true,
+          data: { format_choices_target: "addButton", action: "format-choices#add" } %>
+  </div>
+<% end %>

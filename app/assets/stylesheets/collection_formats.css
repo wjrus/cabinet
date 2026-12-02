@@ -1,0 +1,41 @@
+.format-choices-editor {
+  min-width: 0;
+  margin: 0;
+  padding: .8rem;
+  border: 1px solid var(--line);
+  border-radius: .45rem;
+}
+
+.format-choices-editor summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.format-choice-count {
+  color: var(--muted);
+  font-weight: 400;
+  margin-inline-start: .2rem;
+}
+
+.format-choices-content {
+  display: grid;
+  gap: .7rem;
+  margin-top: .65rem;
+}
+
+.format-choices-content > button {
+  justify-self: start;
+}
+
+.format-choice-list {
+  display: grid;
+  gap: .5rem;
+  max-width: 32rem;
+}
+
+.format-choice-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: .5rem;
+  align-items: center;
+}

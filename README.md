@@ -16,6 +16,8 @@ For password sign-in without Google configured, run `bin/rails catalog:admin EMA
 
 Start `bin/dev`, then sign in at [localhost:3000/admin](http://localhost:3000/admin). Create a collection with the Music, Books, or General preset, then add items. The public page only lists collections you publish. Custom fields and descriptions are public when a collection is published. The separate **Private notes** field stays in admin.
 
+Use **Item fields** in a collection’s settings to edit its format choices and build its custom schema. Custom fields support text, numbers, dates, and lists of choices. Rename or reorder fields as the collection evolves. Archive an unused field to hide it, and restore it later to recover its saved values.
+
 ## Physical music and audio
 
 - A Music collection can mix records, discs, and tapes. Choose each item's format when cataloging it, or enter another physical format.

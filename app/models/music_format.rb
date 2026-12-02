@@ -29,8 +29,4 @@ module MusicFormat
   def self.vinyl_sleeve?(format)
     VINYL_CHOICES.include?(format)
   end
-
-  def self.custom?(format)
-    format.present? && !MUSICBRAINZ_BY_CHOICE.key?(format)
-  end
 end

@@ -12,7 +12,7 @@ class ItemListing
     scope = collection.items
     @formats = scope.where.not(format: "").distinct.order(:format).pluck(:format)
     scope = scope.where(format: format) if format.present?
-    results = scope.matching(query, field_keys: collection.field_definitions.pluck("key"), private_search: private_search)
+    results = scope.matching(query, field_keys: collection.active_fields.pluck("key"), private_search: private_search)
       .with_attached_cover.in_display_order(sort).offset((page - 1) * PER_PAGE).limit(PER_PAGE + 1).to_a
     @more = results.length > PER_PAGE
     @items = results.first(PER_PAGE)

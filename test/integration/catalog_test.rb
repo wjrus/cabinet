@@ -34,35 +34,37 @@ class CatalogTest < ActionDispatch::IntegrationTest
   test "admin catalogs unrelated collections, edits custom fields, and controls publication" do
     sign_in
     post admin_collections_path, params: { collection: {
-      name: "Synth Records", visibility: "public", preset: "music", field_lines: "label | Record label"
+      name: "Synth Records", visibility: "public", preset: "music"
     } }
     records = Collection.find_by!(slug: "synth-records")
     assert_redirected_to admin_collection_path(records)
 
     post admin_collections_path, params: { collection: {
-      name: "Model Trains", visibility: "private", preset: "general", field_lines: "manufacturer | Manufacturer\nSeries"
+      name: "Model Trains", visibility: "private", preset: "general", schema_fields_present: "1",
+      schema_fields: { "0" => { label: "Manufacturer", kind: "text" }, "1" => { label: "Series", kind: "text" } }
     } }
     trains = Collection.find_by!(slug: "model-trains")
+    manufacturer, series = trains.active_fields.pluck("key")
     assert_redirected_to admin_collection_path(trains)
 
     get new_admin_collection_item_path(trains)
     assert_response :success
-    assert_select 'input[name="item[field_values][manufacturer]"]'
+    assert_select "input[name=?]", "item[field_values][#{manufacturer}]"
     assert_select 'input[name="item[field_values][label]"]', count: 0
 
     post admin_collection_items_path(trains), params: { item: {
       title: "Coastline Locomotive", creator: "North Spur Workshop", format: "HO Scale", year: 1996,
-      private_notes: "Drawer token 716", field_values: { manufacturer: " North Spur ", undeclared: "Do not save" }
+      private_notes: "Drawer token 716", field_values: { manufacturer => " North Spur ", undeclared: "Do not save" }
     } }
     train = trains.items.sole
     assert_redirected_to edit_admin_collection_item_path(trains, train)
-    assert_equal({ "manufacturer" => "North Spur" }, train.field_values)
+    assert_equal({ manufacturer => "North Spur" }, train.field_values)
 
     patch admin_collection_item_path(trains, train), params: { item: {
-      title: "Coastline Express", field_values: { series: "Bay Window" }
+      title: "Coastline Express", field_values: { series => "Bay Window" }
     } }
     assert_redirected_to edit_admin_collection_item_path(trains, train)
-    assert_equal({ "manufacturer" => "North Spur", "series" => "Bay Window" }, train.reload.field_values)
+    assert_equal({ manufacturer => "North Spur", series => "Bay Window" }, train.reload.field_values)
 
     patch admin_collection_item_path(records, train), params: { item: { title: "Wrong collection" } }
     assert_response :not_found
@@ -110,7 +112,9 @@ class CatalogTest < ActionDispatch::IntegrationTest
     get new_admin_collection_path, params: { preset: "music" }
     assert_response :success
     assert_select 'input[name="collection[preset]"][value="music"]'
-    assert_select "textarea", text: /Catalog number/
+    assert_select 'input[value="Catalog number"]'
+    assert_select 'input[name="collection[format_choices][]"][value="CD"]'
+    assert_select 'textarea[name="collection[field_lines]"]', count: 0
     collection = Collection.create!(name: "Music Shelf", visibility: :public, preset: :music)
 
     get new_admin_collection_item_path(collection)

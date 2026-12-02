@@ -3,7 +3,6 @@
   <nav aria-label="Breadcrumb" class="breadcrumbs"><%= link_to "Collections", root_path %><%= link_to @collection.name, collection_path(@collection.slug) %></nav>
   <div class="detail-columns">
     <header class="detail-intro">
-      <p class="eyebrow"><%= preset_label(@collection) %></p>
       <h1><%= @item.title %></h1>
       <% if @item.creator.present? %><p class="detail-creator"><%= @item.creator %></p><% end %>
     </header>
@@ -24,7 +23,7 @@
 
     <article class="detail-notes">
       <% details = [["Format", @item.format], ["Year", @item.year], ["Barcode", @item.barcode]] %>
-      <% @collection.field_definitions.each { |field| details << [field.fetch("label"), @item.field_values[field.fetch("key")]] } %>
+      <% @collection.active_fields.each { |field| details << [field.fetch("label"), @item.field_values[field.fetch("key")]] } %>
       <% if details.any? { |_, value| value.present? } %>
         <dl class="item-details">
           <% details.each do |label, value| %>

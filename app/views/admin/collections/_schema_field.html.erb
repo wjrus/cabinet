@@ -1,0 +1,54 @@
+<% kind_labels = { "text" => "Text", "number" => "Number", "date" => "Date", "choice" => "Choice" } %>
+<% key = field["key"] %>
+<% saved = key.present? %>
+<% archived = saved && field["archived"] %>
+<% kind = field.fetch("kind", "text") %>
+<% label = field["label"] %>
+<% input_name = "collection[schema_fields][#{index}]" %>
+<% input_id = "collection_schema_fields_#{index}" %>
+
+<li class="schema-builder-row" data-schema-row>
+  <%= hidden_field_tag "#{input_name}[key]", key, id: nil %>
+  <%= hidden_field_tag "#{input_name}[archived]", archived ? "1" : "0", id: nil, data: { schema_archived: true } %>
+
+  <div class="schema-builder-row-fields" <%= "hidden" if archived %> data-schema-row-fields>
+    <div class="field">
+      <%= label_tag "#{input_id}_label", "Field name" %>
+      <%= text_field_tag "#{input_name}[label]", label, id: "#{input_id}_label", maxlength: 80,
+            required: !archived, data: { schema_label: true, action: "input->schema-fields#rename" } %>
+    </div>
+
+    <div class="field">
+      <% if saved %>
+        <span class="schema-builder-type-label">Type</span>
+        <p class="schema-builder-fixed-type"><%= kind_labels.fetch(kind, kind) %></p>
+        <%= hidden_field_tag "#{input_name}[kind]", kind, id: nil, data: { schema_kind: true } %>
+      <% else %>
+        <%= label_tag "#{input_id}_kind", "Type" %>
+        <%= select_tag "#{input_name}[kind]", options_for_select(kind_labels.invert, kind), id: "#{input_id}_kind",
+              data: { schema_kind: true, action: "change->schema-fields#changeKind" } %>
+      <% end %>
+    </div>
+
+    <div class="field schema-builder-options" <%= "hidden" unless kind == "choice" %> data-schema-options>
+      <%= label_tag "#{input_id}_options", "Choices (one per line)" %>
+      <%= text_area_tag "#{input_name}[options]", Array(field["options"]).join("\n"), id: "#{input_id}_options", rows: 4,
+            required: kind == "choice" && !archived, disabled: kind != "choice", data: { schema_choices: true } %>
+    </div>
+  </div>
+
+  <div class="schema-builder-row-summary" <%= "hidden" unless archived %> data-schema-summary>
+    <strong data-schema-summary-label><%= label %></strong>
+    <span><%= kind_labels.fetch(kind, kind) %></span>
+  </div>
+
+  <div class="actions schema-builder-row-actions">
+    <button type="button" class="button" hidden data-schema-move="up" data-action="schema-fields#move">Move up</button>
+    <button type="button" class="button" hidden data-schema-move="down" data-action="schema-fields#move">Move down</button>
+    <% if saved %>
+      <button type="button" class="button" hidden data-schema-archive-button data-action="schema-fields#toggleArchive"><%= archived ? "Restore" : "Archive" %></button>
+    <% else %>
+      <button type="button" class="button" hidden data-schema-remove-button data-action="schema-fields#remove">Remove</button>
+    <% end %>
+  </div>
+</li>
