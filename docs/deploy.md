@@ -1,10 +1,17 @@
 # Deploy the catalog
 
-Use the host's Docker Engine, Docker Compose v2 with `up --wait` support, and an HTTPS reverse proxy. The Compose stack runs Rails and a dedicated PostgreSQL 18 instance. The web service binds to host loopback, and PostgreSQL is reachable only on the Compose network. A Rails database role owns the catalog database and runs its migrations. The cluster administrator is separate.
+Use a Git checkout on a server with `flock`, Docker Engine, Docker Compose v2 with `up --wait` support, and an HTTPS reverse proxy. The Compose stack runs Rails and a dedicated PostgreSQL 18 instance. The web service binds to host loopback, and PostgreSQL is reachable only on the Compose network. A Rails database role owns the catalog database and runs its migrations. The cluster administrator is separate.
 
 ## First install
 
-Put the intended source revision on the server. A Git checkout or an unpacked source snapshot works. Choose a dedicated HTTPS hostname and an available loopback port. From the application directory, generate `.env` with three independent secrets. The example below refuses to overwrite an existing `.env`.
+Clone Cabinet on the server and keep the checkout on `main`.
+
+```sh
+git clone --branch main https://github.com/wjrus/cabinet.git cabinet
+cd cabinet
+```
+
+Choose a dedicated HTTPS hostname and an available loopback port. From the application directory, generate `.env` with three independent secrets. The example below refuses to overwrite an existing `.env`.
 
 ```sh
 (
@@ -34,7 +41,7 @@ To use Google sign-in, set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `CABI
 ./scripts/deploy
 ```
 
-The script uses the application's `compose.yaml`, so you can also call it by absolute path. It validates Compose configuration quietly, builds the Rails image using current base images, and waits up to three minutes for the Rails and PostgreSQL health checks.
+The script uses the application's `compose.yaml`, so you can also call it by absolute path. It fetches `main` from `origin`, validates Compose configuration quietly, builds the Rails image using current base images, and waits up to three minutes for the Rails and PostgreSQL health checks.
 
 The Rails service prepares the database on startup. Keep one Rails service instance and allow it to finish startup before routing traffic to it. With Google configured, use **Sign in with Google** at `/admin`. For password sign-in without Google configured, run `docker compose exec app bin/rails catalog:admin EMAIL=alice@example.org` and enter the password at the prompt. The same command resets an existing local administrator's password.
 
@@ -74,13 +81,13 @@ Check `https://catalog.example.org/up`, then open `/admin`, sign in, and create 
 
 ## Update
 
-Record the running revision and take a backup before an update involving database migrations. Update the source to the intended release and run the deploy script. The default Compose project name is `cabinet`. If your installation uses an override, keep that name so Compose reuses the existing database and media volumes. Expect a brief pause while Rails prepares the database. Review completed migrations before attempting to run an older release against the updated database.
+Take a backup before an update involving database migrations. Push the release to `main` on GitHub, then run the deploy script on the server. The default Compose project name is `cabinet`. If your installation uses an override, keep that name so Compose reuses the existing database and media volumes. Expect a brief pause while Rails prepares the database. Review completed migrations before attempting to run an older release against the updated database.
 
 ```sh
 ./scripts/deploy
 ```
 
-Use `./scripts/deploy --pull` to update from the current branch's configured upstream before deploying. The option requires a clean tracked checkout and a fast-forward update.
+The script requires a clean `main` checkout and fast-forwards it to the fetched commit. If the update changes `scripts/deploy`, the script restarts with the new copy before building. After a Git deployment passes its service health checks, `.deployed-revision` records the deployed commit. Use `./scripts/deploy --no-pull` to deliberately build the source already on disk, such as an unpacked snapshot.
 
 PostgreSQL minor updates can be pulled and applied during a maintenance window. A PostgreSQL major upgrade needs a separate migration procedure. Keep the PostgreSQL volume mounted at `/var/lib/postgresql` for the PostgreSQL 18 image.
 

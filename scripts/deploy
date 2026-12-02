@@ -2,9 +2,9 @@
 set -euo pipefail
 
 usage() {
-  printf '%s\n' 'Usage: scripts/deploy [--pull]' \
-    'Deploy the current Cabinet source with Docker Compose.' \
-    'Use --pull to fast-forward a clean Git checkout from its configured upstream first.'
+  printf '%s\n' 'Usage: scripts/deploy [--no-pull]' \
+    'Fast-forward a clean main checkout to origin/main, then deploy with Docker Compose.' \
+    'Use --no-pull to deploy the source already on disk.'
 }
 
 log() {
@@ -16,50 +16,85 @@ fail() {
   exit 1
 }
 
-if (( $# > 1 )); then
-  usage >&2
-  exit 2
-fi
-
-case "${1:-}" in
-  '') ;;
-  --pull) ;;
-  -h|--help) usage; exit 0 ;;
-  *) usage >&2; exit 2 ;;
-esac
-
-cabinet_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
-cd -- "$cabinet_root"
-
 compose() {
   docker compose --file compose.yaml "$@"
 }
 
-if ! docker compose version >/dev/null 2>&1; then
-  fail 'Docker Compose v2 is required.'
-fi
-
-if [[ "${1:-}" == --pull ]]; then
-  if [[ "$(git rev-parse --show-toplevel 2>/dev/null)" != "$cabinet_root" ]]; then
-    fail '--pull requires a Git checkout of Cabinet.'
+lock_deploy() {
+  command -v flock >/dev/null || fail 'flock is required to prevent overlapping deployments.'
+  # An exec of the updated script keeps this process ID and the locked descriptor.
+  if [[ "${CABINET_DEPLOY_LOCK_PID:-}" != "$$" ]]; then
+    exec 9>>.cabinet-deploy.lock
   fi
-  if ! git diff --quiet || ! git diff --cached --quiet; then
-    fail 'Commit or move tracked changes before using --pull.'
+  flock -n 9 || fail 'Another Cabinet deployment is in progress.'
+  export CABINET_DEPLOY_LOCK_PID=$$
+}
+
+update_source() {
+  local checkout_status previous_revision target_revision
+
+  if [[ "$(git rev-parse --show-toplevel 2>/dev/null)" != "$PWD" ]]; then
+    fail 'Deploy from a Git checkout of Cabinet on main, or pass --no-pull to use the current source.'
   fi
-  if ! git rev-parse --verify '@{upstream}' >/dev/null 2>&1; then
-    fail '--pull requires a branch with a configured upstream.'
+  [[ "$(git branch --show-current)" == main ]] || fail 'Check out main before deploying.'
+  checkout_status=$(git status --porcelain) || fail 'The Git checkout could not be inspected.'
+  [[ -z "$checkout_status" ]] || fail 'Commit or move local changes before deploying.'
+  previous_revision=$(git rev-parse --verify HEAD) || fail 'The current revision could not be resolved.'
+
+  log 'Fetching origin/main'
+  git fetch --no-tags origin refs/heads/main || fail 'Fetching main from origin failed.'
+  target_revision=$(git rev-parse --verify FETCH_HEAD) || fail 'The fetched revision could not be resolved.'
+  git merge-base --is-ancestor "$previous_revision" "$target_revision" || fail 'Local main is ahead of or has diverged from origin/main.'
+  git merge --ff-only --no-overwrite-ignore "$target_revision" || fail 'Local main could not be fast-forwarded.'
+
+  if ! git diff --quiet "$previous_revision" "$target_revision" -- scripts/deploy; then
+    log 'Restarting with the updated deploy script'
+    [[ -f scripts/deploy && -x scripts/deploy ]] || fail 'The updated deploy script is missing or is not executable.'
+    exec "$PWD/scripts/deploy" "$@"
+  fi
+}
+
+main() {
+  if (( $# > 1 )); then
+    usage >&2
+    exit 2
   fi
 
-  log 'Updating source with a fast-forward pull'
-  git pull --ff-only || fail 'The upstream update failed.'
-fi
+  case "${1:-}" in
+    ''|--pull|--no-pull) ;;
+    -h|--help) usage; exit 0 ;;
+    *) usage >&2; exit 2 ;;
+  esac
 
-log 'Validating Compose configuration'
-compose config --quiet >/dev/null 2>&1 || fail 'Check compose.yaml and the required deployment environment variables in .env.'
+  local cabinet_root deploy_revision='' revision_file
+  cabinet_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
+  cd -- "$cabinet_root"
+  lock_deploy
 
-log 'Building the application image'
-compose build --pull app || fail 'The application image could not be built.'
+  if [[ "${1:-}" != --no-pull ]]; then
+    update_source "$@"
+    deploy_revision=$(git rev-parse --verify HEAD) || fail 'The deploy revision could not be resolved.'
+    log "Deploying $deploy_revision"
+  fi
 
-log 'Starting Cabinet and waiting for service health checks'
-compose up --detach --wait --wait-timeout 180 || fail 'The services did not start successfully. Check docker compose ps and the app and db logs.'
-compose ps
+  docker compose version >/dev/null 2>&1 || fail 'Docker Compose v2 is required.'
+
+  log 'Validating Compose configuration'
+  compose config --quiet >/dev/null 2>&1 || fail 'Check compose.yaml and the required deployment environment variables in .env.'
+
+  log 'Building the application image'
+  compose build --pull app || fail 'The application image could not be built.'
+
+  log 'Starting Cabinet and waiting for service health checks'
+  compose up --no-build --detach --wait --wait-timeout 180 || fail 'The services did not start successfully. Check docker compose ps and the app and db logs.'
+
+  if [[ -n "$deploy_revision" ]]; then
+    revision_file=$(mktemp .deployed-revision.XXXXXXXX)
+    printf '%s\n' "$deploy_revision" > "$revision_file"
+    mv -- "$revision_file" .deployed-revision
+  fi
+
+  compose ps
+}
+
+main "$@"

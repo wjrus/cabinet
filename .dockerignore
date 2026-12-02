@@ -2,6 +2,9 @@
 /.github/
 /.bundle/
 /.env*
+/.cabinet-deploy.lock
+/.source-revision
+/.deployed-revision*
 /.ruby-lsp/
 /config/master.key
 /config/credentials/*.key
