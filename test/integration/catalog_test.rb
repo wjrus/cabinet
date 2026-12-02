@@ -95,9 +95,14 @@ class CatalogTest < ActionDispatch::IntegrationTest
     get collection_path(trains.slug), params: { q: "Drawer token 716" }
     assert_response :success
     assert_select ".item-card", count: 0
+    assert_select "form.item-filters"
+    assert_select ".collection-empty-state", text: "No items match these filters"
+
     get collection_path(records.slug), params: { q: "bay window" }
     assert_response :success
     assert_select ".item-card", count: 0
+    assert_select "form.item-filters", count: 0
+    assert_select ".collection-empty-state", text: "No items in this collection yet"
 
     get collection_item_path(trains.slug, train)
     assert_response :success

@@ -1,12 +1,14 @@
 <% use_title @collection.name %>
-<header class="page-intro shell">
+<header class="page-intro collection-intro shell">
   <nav aria-label="Breadcrumb" class="breadcrumbs"><%= link_to "Collections", root_path %></nav>
   <h1><%= @collection.name %></h1>
   <p class="collection-details"><%= preset_label(@collection) %> · <%= pluralize(@collection.items_count, "item") %></p>
   <% if @collection.description.present? %><p class="long-text"><%= @collection.description %></p><% end %>
 </header>
-<section class="shell content-section" aria-label="Collection items">
-  <%= render "shared/item_filters", listing: @listing, destination: collection_path(@collection.slug) %>
+<section class="shell content-section collection-results" aria-label="Collection items">
+  <% if @collection.items_count.positive? %>
+    <%= render "shared/item_filters", listing: @listing, destination: collection_path(@collection.slug) %>
+  <% end %>
   <% if @listing.items.any? %>
     <div class="item-grid">
       <% @listing.items.each do |item| %>
@@ -25,7 +27,9 @@
       <% end %>
     </div>
   <% else %>
-    <div class="empty-state"><h2><%= @collection.items_count.zero? ? "No items in this collection yet" : "No items match these filters" %></h2></div>
+    <div class="empty-state collection-empty-state">
+      <p><%= @collection.items_count.zero? ? "No items in this collection yet" : "No items match these filters" %></p>
+    </div>
   <% end %>
   <%= render "shared/pagination", listing: @listing, destination: collection_path(@collection.slug) %>
 </section>
