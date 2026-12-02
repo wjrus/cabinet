@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() {
+  printf '%s\n' 'Usage: scripts/deploy [--pull]' \
+    'Deploy the current Cabinet source with Docker Compose.' \
+    'Use --pull to fast-forward a clean Git checkout from its configured upstream first.'
+}
+
+log() {
+  printf '\n==> %s\n' "$1"
+}
+
+fail() {
+  printf '\nDeploy failed: %s\n' "$1" >&2
+  exit 1
+}
+
+if (( $# > 1 )); then
+  usage >&2
+  exit 2
+fi
+
+case "${1:-}" in
+  '') ;;
+  --pull) ;;
+  -h|--help) usage; exit 0 ;;
+  *) usage >&2; exit 2 ;;
+esac
+
+cabinet_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
+cd -- "$cabinet_root"
+
+compose() {
+  docker compose --file compose.yaml "$@"
+}
+
+if ! docker compose version >/dev/null 2>&1; then
+  fail 'Docker Compose v2 is required.'
+fi
+
+if [[ "${1:-}" == --pull ]]; then
+  if [[ "$(git rev-parse --show-toplevel 2>/dev/null)" != "$cabinet_root" ]]; then
+    fail '--pull requires a Git checkout of Cabinet.'
+  fi
+  if ! git diff --quiet || ! git diff --cached --quiet; then
+    fail 'Commit or move tracked changes before using --pull.'
+  fi
+  if ! git rev-parse --verify '@{upstream}' >/dev/null 2>&1; then
+    fail '--pull requires a branch with a configured upstream.'
+  fi
+
+  log 'Updating source with a fast-forward pull'
+  git pull --ff-only || fail 'The upstream update failed.'
+fi
+
+log 'Validating Compose configuration'
+compose config --quiet >/dev/null 2>&1 || fail 'Check compose.yaml and the required deployment environment variables in .env.'
+
+log 'Building the application image'
+compose build --pull app || fail 'The application image could not be built.'
+
+log 'Starting Cabinet and waiting for service health checks'
+compose up --detach --wait --wait-timeout 180 || fail 'The services did not start successfully. Check docker compose ps and the app and db logs.'
+compose ps

@@ -4,7 +4,7 @@ Use the host's Docker Engine, Docker Compose v2 with `up --wait` support, and an
 
 ## First install
 
-Check out the intended revision on the server. Choose a dedicated HTTPS hostname and an available loopback port. From the checkout, generate `.env` with three independent secrets. The example below refuses to overwrite an existing `.env`.
+Put the intended source revision on the server. A Git checkout or an unpacked source snapshot works. Choose a dedicated HTTPS hostname and an available loopback port. From the application directory, generate `.env` with three independent secrets. The example below refuses to overwrite an existing `.env`.
 
 ```sh
 (
@@ -28,10 +28,13 @@ Set `APP_HOST` to the actual hostname without a scheme or port. To enable MusicB
 
 To use Google sign-in, set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `CABINET_ADMIN_EMAILS` in the server's `.env`. Enter the Gmail or Google Workspace email addresses allowed to administer Cabinet as a comma-separated list. Register `https://catalog.example.org/auth/google_oauth2/callback` as an authorized redirect URI on the Google OAuth web client, replacing the example hostname with `APP_HOST`. The URI must match exactly. [Google OAuth documentation](https://developers.google.com/identity/protocols/oauth2/web-server)
 
+### Start the services
+
 ```sh
-docker compose config --quiet
-docker compose up --build --detach --wait
+./scripts/deploy
 ```
+
+The script uses the application's `compose.yaml`, so you can also call it by absolute path. It validates Compose configuration quietly, builds the Rails image using current base images, and waits up to three minutes for the Rails and PostgreSQL health checks.
 
 The Rails service prepares the database on startup. Keep one Rails service instance and allow it to finish startup before routing traffic to it. With Google configured, use **Sign in with Google** at `/admin`. For password sign-in without Google configured, run `docker compose exec app bin/rails catalog:admin EMAIL=alice@example.org` and enter the password at the prompt. The same command resets an existing local administrator's password.
 
@@ -71,12 +74,13 @@ Check `https://catalog.example.org/up`, then open `/admin`, sign in, and create 
 
 ## Update
 
-Record the running revision and take a backup before an update involving database migrations. Check out the intended release, then build it and let Compose replace the web service. Expect a brief pause while Rails prepares the database. Review completed migrations before attempting to run an older release against the updated database.
+Record the running revision and take a backup before an update involving database migrations. Update the source to the intended release and run the deploy script. Use the same application directory or retain the existing `COMPOSE_PROJECT_NAME` so Compose reuses the catalog and media volumes. Expect a brief pause while Rails prepares the database. Review completed migrations before attempting to run an older release against the updated database.
 
 ```sh
-docker compose build --pull app
-docker compose up --detach --wait app
+./scripts/deploy
 ```
+
+Use `./scripts/deploy --pull` to update from the current branch's configured upstream before deploying. The option requires a clean tracked checkout and a fast-forward update.
 
 PostgreSQL minor updates can be pulled and applied during a maintenance window. A PostgreSQL major upgrade needs a separate migration procedure. Keep the PostgreSQL volume mounted at `/var/lib/postgresql` for the PostgreSQL 18 image.
 
