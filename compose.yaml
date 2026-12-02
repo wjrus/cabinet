@@ -1,3 +1,5 @@
+name: cabinet
+
 services:
   app:
     build: .

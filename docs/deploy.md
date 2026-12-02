@@ -74,7 +74,7 @@ Check `https://catalog.example.org/up`, then open `/admin`, sign in, and create 
 
 ## Update
 
-Record the running revision and take a backup before an update involving database migrations. Update the source to the intended release and run the deploy script. Use the same application directory or retain the existing `COMPOSE_PROJECT_NAME` so Compose reuses the catalog and media volumes. Expect a brief pause while Rails prepares the database. Review completed migrations before attempting to run an older release against the updated database.
+Record the running revision and take a backup before an update involving database migrations. Update the source to the intended release and run the deploy script. The default Compose project name is `cabinet`. If your installation uses an override, keep that name so Compose reuses the existing database and media volumes. Expect a brief pause while Rails prepares the database. Review completed migrations before attempting to run an older release against the updated database.
 
 ```sh
 ./scripts/deploy
@@ -92,8 +92,8 @@ Back up the database and media files together. The example pauses the Rails serv
 (
   set -eu
   umask 077
-  mkdir -p "$HOME/collection-backups"
-  backup_dir=$(mktemp -d "$HOME/collection-backups/backup-XXXXXXXX")
+  mkdir -p "$HOME/cabinet-backups"
+  backup_dir=$(mktemp -d "$HOME/cabinet-backups/backup-XXXXXXXX")
 
   docker compose stop app
   trap 'docker compose start app >/dev/null' EXIT
@@ -112,14 +112,14 @@ Test restores using a fresh Compose project with empty volumes. Restore with the
 ```sh
 backup_dir=/path/to/saved/backup
 
-docker compose -p collection-restore up --detach --wait db
-docker compose -p collection-restore build app
-docker compose -p collection-restore exec -T --user postgres db \
+docker compose -p cabinet-restore up --detach --wait db
+docker compose -p cabinet-restore build app
+docker compose -p cabinet-restore exec -T --user postgres db \
   pg_restore --exit-on-error --single-transaction --no-owner --no-acl \
   --role=catalog --dbname=catalog_production < "$backup_dir/catalog.dump"
-docker compose -p collection-restore run --rm --no-deps -T app \
+docker compose -p cabinet-restore run --rm --no-deps -T app \
   tar --no-same-owner -xzf - -C /rails/storage < "$backup_dir/storage.tar.gz"
-APP_PORT=3031 docker compose -p collection-restore up --detach --wait
+APP_PORT=3031 docker compose -p cabinet-restore up --detach --wait
 ```
 
 Verify the records, photos, and any audio files through the restored app before switching traffic. The restore uses separate Compose volumes so the original data remains available. Keep the Compose project name stable for normal operation because the project name determines which named volumes the stack uses.
