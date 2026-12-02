@@ -1,0 +1,12 @@
+<article class="collection-card collection-card-<%= collection.preset %>">
+  <div class="collection-card-top">
+    <span class="type-icon" aria-hidden="true"><span></span></span>
+    <div class="card-tags">
+      <span class="pill"><%= preset_label(collection) %></span>
+      <% if admin %><span class="pill <%= 'published' if collection.visibility_public? %>"><%= collection.visibility.humanize %></span><% end %>
+    </div>
+  </div>
+  <h2><%= link_to collection.name, destination %></h2>
+  <% if collection.description.present? %><p><%= truncate(collection.description, length: 160) %></p><% end %>
+  <p class="card-count"><%= pluralize(collection.items_count, "item") %></p>
+</article>

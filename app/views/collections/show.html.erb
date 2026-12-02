@@ -1,25 +1,19 @@
 <% use_title @collection.name %>
-<header class="shell browse-collection-intro">
+<header class="page-intro shell">
   <nav aria-label="Breadcrumb" class="breadcrumbs"><%= link_to "Collections", root_path %></nav>
-  <div class="browse-collection-heading">
-    <div>
-      <h1><%= @collection.name %></h1>
-      <p class="browse-collection-meta"><%= preset_label(@collection) %> · <%= pluralize(@collection.items_count, "item") %></p>
-    </div>
-    <% if @collection.description.present? %>
-      <p class="long-text"><%= @collection.description %></p>
-    <% end %>
-  </div>
+  <h1><%= @collection.name %></h1>
+  <p class="collection-details"><%= preset_label(@collection) %> · <%= pluralize(@collection.items_count, "item") %></p>
+  <% if @collection.description.present? %><p class="long-text"><%= @collection.description %></p><% end %>
 </header>
-<section class="shell browse-items" aria-label="Collection items">
+<section class="shell content-section" aria-label="Collection items">
   <%= render "shared/item_filters", listing: @listing, destination: collection_path(@collection.slug) %>
   <% if @listing.items.any? %>
-    <div class="browse-item-grid">
+    <div class="item-grid">
       <% @listing.items.each do |item| %>
-        <article class="item-card browse-item-card">
-          <div class="card-art" aria-hidden="true">
+        <article class="item-card">
+          <%= link_to collection_item_path(@collection.slug, item), class: "card-art", tabindex: -1, aria: { hidden: true } do %>
             <%= cover_thumbnail(item) %>
-          </div>
+          <% end %>
           <div class="item-card-body">
             <h2><%= link_to item.title, collection_item_path(@collection.slug, item) %></h2>
             <% if item.creator.present? %><p class="item-creator"><%= item.creator %></p><% end %>

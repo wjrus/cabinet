@@ -1,39 +1,34 @@
-<%= form_with model: [:admin, collection], class: "editor-form admin-collection-form" do |form| %>
+<%= form_with model: [:admin, collection], class: "editor-form form-panel" do |form| %>
   <%= render "shared/errors", record: collection %>
   <%= form.hidden_field :preset %>
-
-  <section class="form-panel form-section admin-panel" aria-labelledby="collection-details-heading">
-    <h2 id="collection-details-heading" class="admin-panel-title">Collection details</h2>
-    <div class="form-grid">
-      <div class="field">
-        <%= form.label :name %>
-        <%= form.text_field :name, required: true, maxlength: 100 %>
-      </div>
-      <div class="field">
-        <%= form.label :slug, "URL name" %>
-        <%= form.text_field :slug, maxlength: 100, placeholder: "Generated from the name", aria: { describedby: "collection-slug-help" } %>
-        <p class="field-help" id="collection-slug-help">Changing this changes existing public links.</p>
-      </div>
+  <div class="form-grid">
+    <div class="field">
+      <%= form.label :name %>
+      <%= form.text_field :name, required: true, maxlength: 100 %>
     </div>
     <div class="field">
-      <%= form.label :description %>
-      <%= form.text_area :description, rows: 3, maxlength: 2_000 %>
+      <%= form.label :slug, "URL name" %>
+      <%= form.text_field :slug, maxlength: 100, placeholder: "Generated from the name", aria: { describedby: "collection-slug-help" } %>
+      <p class="field-help" id="collection-slug-help">Changing this changes existing public links.</p>
     </div>
-    <div class="field admin-visibility-field">
-      <%= form.label :visibility %>
-      <%= form.select :visibility, [["Private · Admin only", "private"], ["Public · Anyone can browse", "public"]], {}, aria: { describedby: "collection-visibility-help" } %>
-      <p class="field-help" id="collection-visibility-help">Public collections show item details, photos, and published audio. Private notes stay in admin.</p>
-    </div>
-  </section>
-
-  <section class="form-panel form-section admin-panel" aria-labelledby="collection-fields-heading">
-    <h2 id="collection-fields-heading" class="admin-panel-title">Item fields</h2>
+  </div>
+  <div class="field">
+    <%= form.label :description %>
+    <%= form.text_area :description, rows: 3, maxlength: 2_000 %>
+  </div>
+  <div class="field">
+    <%= form.label :visibility %>
+    <%= form.select :visibility, [["Private · Admin only", "private"], ["Public · Anyone can browse", "public"]], {}, aria: { describedby: "collection-visibility-help" } %>
+    <p class="field-help" id="collection-visibility-help">Public collections show item details, photos, and any audio you mark public. Private notes stay in admin.</p>
+  </div>
+  <section class="form-section" aria-labelledby="collection-fields-heading">
+    <h2 id="collection-fields-heading">Item fields</h2>
+    <p class="field-help">Each item has a title, <%= collection.music? ? "artist" : collection.books? ? "author" : "creator" %>, format, year, barcode, source URL, description, and private notes.<%= " Music items also have a tracklist." if collection.music? %></p>
     <%= render "format_choices", collection: collection %>
     <%= render "schema_fields", collection: collection %>
   </section>
-
-  <footer class="actions admin-form-actions">
+  <div class="actions">
     <%= form.submit collection.persisted? ? "Save settings" : "Create collection", class: "button primary" %>
     <%= link_to "Cancel", collection.persisted? ? admin_collection_path(collection) : admin_root_path, class: "button" %>
-  </footer>
+  </div>
 <% end %>

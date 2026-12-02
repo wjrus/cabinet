@@ -1,14 +1,14 @@
-<section class="music-lookup admin-panel" aria-labelledby="music-lookup-heading">
-  <h2 id="music-lookup-heading" class="admin-panel-title">Find a release</h2>
+<section class="music-lookup" aria-labelledby="music-lookup-heading">
+  <h2 id="music-lookup-heading">Find a release</h2>
   <% if MusicBrainz.configured? %>
-    <p class="field-help">Search MusicBrainz from the cover photo or the item details. A barcode takes priority when present.</p>
+    <p>Search MusicBrainz using cover text or the title, artist, catalog number, and barcode fields.</p>
     <div class="actions">
       <button type="button" class="button button-secondary" hidden
               data-music-lookup-target="coverButton" data-action="music-lookup#searchCover"
               <% if local_assigns[:item]&.persisted? && item.cover.attached? %>data-cover-item-id="<%= item.id %>"<% end %>>Search from cover photo</button>
       <button type="button" class="button button-secondary" hidden data-music-lookup-target="searchButton" data-action="music-lookup#search">Search item fields</button>
     </div>
-    <p class="field-help">Cabinet reads cover text locally and sends the search terms to MusicBrainz.</p>
+    <p class="field-help">Cabinet reads the cover locally and sends the text to MusicBrainz. A listed format narrows the results. A barcode takes priority over other item fields.</p>
     <p class="lookup-status" role="status" data-music-lookup-target="status"></p>
     <label class="lookup-options" hidden data-music-lookup-target="options">
       <input type="checkbox" data-music-lookup-target="overwrite">
@@ -18,6 +18,6 @@
             data-action="music-lookup#loadTracklist">Load tracklist</button>
     <ul class="lookup-results" hidden data-music-lookup-target="results" aria-label="Matching releases"></ul>
   <% else %>
-    <p class="field-help">Set a MusicBrainz contact to enable lookup.</p>
+    <p>MusicBrainz lookup can be enabled by setting a contact for this installation.</p>
   <% end %>
 </section>

@@ -1,8 +1,6 @@
 <div class="format-choice-row" data-format-choices-target="row">
-  <div class="field">
-    <%= text_field_tag "collection[format_choices][]", choice, id: nil, maxlength: 160,
-          aria: { label: "Format name" } %>
-  </div>
+  <%= text_field_tag "collection[format_choices][]", choice, id: nil, maxlength: 160,
+        aria: { label: "Format name" } %>
   <%= button_tag "Remove", type: "button", class: "button", hidden: true,
         aria: { label: "Remove this format choice" },
         data: { format_choices_target: "removeButton", action: "format-choices#remove" } %>

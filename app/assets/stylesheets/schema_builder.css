@@ -1,8 +1,8 @@
 .schema-builder {
   border-block-start: 1px solid var(--line);
   display: grid;
-  gap: .7rem;
-  padding-block-start: 1.2rem;
+  gap: .75rem;
+  padding-block-start: 1rem;
 }
 
 .schema-builder-heading {
@@ -24,7 +24,7 @@
 .schema-builder-row {
   background: var(--paper);
   border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
+  border-radius: .45rem;
   min-width: 0;
   padding: .8rem;
 }
@@ -57,12 +57,6 @@
   margin-block-start: .65rem;
 }
 
-.schema-builder-row-actions .button {
-  min-height: 2.45rem;
-  padding: .35rem .65rem;
-  font-size: .875rem;
-}
-
 .schema-builder .button:disabled {
   cursor: default;
   opacity: .52;
@@ -71,10 +65,7 @@
 .schema-builder-archives {
   display: grid;
   gap: .6rem;
-  padding-top: .45rem;
 }
-
-.schema-builder-archives h4 { margin: 0; }
 
 .schema-builder-archives .schema-builder-row {
   align-items: center;
@@ -108,19 +99,6 @@
   position: absolute;
   white-space: nowrap;
   width: 1px;
-}
-
-@media (min-width: 52rem) {
-  .schema-builder-list[data-schema-fields-target="activeList"] .schema-builder-row {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: end;
-    gap: .65rem;
-  }
-
-  .schema-builder-list[data-schema-fields-target="activeList"] .schema-builder-row-actions {
-    margin: 0;
-  }
 }
 
 @media (max-width: 34rem) {
