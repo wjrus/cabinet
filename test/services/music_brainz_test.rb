@@ -31,7 +31,7 @@ class MusicBrainzTest < ActiveSupport::TestCase
     FileUtils.remove_entry(@directory)
   end
 
-  test "builds a vinyl query and normalizes release data for pressing review" do
+  test "searches physical music formats and normalizes releases for pressing review" do
     release = {
       "id" => RELEASE_ID, "title" => "A Passing Storm", "date" => "1995-05-12",
       "artist-credit" => [ { "name" => "River Glass", "joinphrase" => " & " }, { "name" => "An Unlit Room" } ],
@@ -49,6 +49,9 @@ class MusicBrainzTest < ActiveSupport::TestCase
     assert_includes limit["query"], 'artist:"River Glass"'
     assert_includes limit["query"], 'catno:"R-1995"'
     assert_includes limit["query"], 'format:"12\" Vinyl"'
+    assert_includes limit["query"], 'format:"CD"'
+    assert_includes limit["query"], 'format:"Cassette"'
+    assert_not_includes limit["query"], 'format:"Digital Media"'
     assert_equal({
       id: RELEASE_ID, title: "A Passing Storm", creator: "River Glass & An Unlit Room", year: "1995",
       date: "1995-05-12", format: '12" Vinyl', label: "Some Record Label", catalog_number: "R-1995",
@@ -60,7 +63,10 @@ class MusicBrainzTest < ActiveSupport::TestCase
   test "an exact barcode takes priority and searches leading-zero equivalents" do
     provider = provider_for("releases" => [])
     assert_empty provider.search(title: "Omitted", barcode: "0 42526-00001 0").fetch(:releases)
-    assert_equal '(barcode:"042526000010" OR barcode:"0042526000010")', URI.decode_www_form(provider.uri.query).to_h.fetch("query")
+    query = URI.decode_www_form(provider.uri.query).to_h.fetch("query")
+    assert query.start_with?('(barcode:"042526000010" OR barcode:"0042526000010") AND ')
+    assert_includes query, 'format:"CD"'
+    assert_includes query, 'format:"Cassette"'
   end
 
   test "rejects empty and malformed lookup terms before contacting the provider" do
@@ -68,6 +74,7 @@ class MusicBrainzTest < ActiveSupport::TestCase
     assert_raises(MusicBrainz::InvalidQuery) { provider.search(title: "  ") }
     assert_raises(MusicBrainz::InvalidQuery) { provider.search(barcode: "abc://12") }
     assert_raises(MusicBrainz::InvalidQuery) { provider.search(creator: "x" * 201) }
+    assert_raises(MusicBrainz::InvalidQuery) { provider.search(title: "River", format: 'CD" OR *:*') }
     assert_raises(MusicBrainz::InvalidQuery) { provider.tracklist(release_id: "../release") }
     assert_raises(MusicBrainz::InvalidQuery) { provider.search_cover([]) }
     assert_nil provider.uri
@@ -80,7 +87,38 @@ class MusicBrainzTest < ActiveSupport::TestCase
     query = URI.decode_www_form(provider.uri.query).to_h.fetch("query")
     assert_includes query, '(release:"River Glass"^2 OR artist:"River Glass")'
     assert_includes query, '(release:"Horizon\" OR *:*"^2 OR artist:"Horizon\" OR *:*")'
-    assert_includes query, 'AND (format:"Vinyl"'
+    assert_includes query, 'format:"Vinyl"'
+    assert_includes query, 'format:"CD"'
+    assert_includes query, 'format:"Cassette"'
+  end
+
+  test "drops digital-only results and retains the physical format of a mixed release" do
+    release = { "id" => RELEASE_ID, "title" => "A Passing Storm" }
+    provider = provider_for("releases" => [
+      release.merge("title" => "Download edition", "media" => [ { "format" => "Digital Media" } ]),
+      release.merge("title" => "Disc edition", "media" => [ { "format" => "CD" }, { "format" => "Digital Media" } ]),
+      release.merge("title" => "Tape edition", "media" => [ { "format" => "Cassette" } ])
+    ])
+
+    results = provider.search(barcode: "042526000010").fetch(:releases)
+    assert_equal [ "Disc edition", "Tape edition" ], results.pluck(:title)
+    assert_equal [ "CD", "Cassette" ], results.pluck(:format)
+  end
+
+  test "a chosen physical format narrows cover lookup while generic vinyl includes record sizes" do
+    release = { "id" => RELEASE_ID, "title" => "A Passing Storm" }
+    data = { "releases" => [
+      release.merge("media" => [ { "format" => "CD" } ]),
+      release.merge("media" => [ { "format" => '12" Vinyl' } ])
+    ] }
+
+    cd_provider = provider_for(data, "cd")
+    assert_equal [ "CD" ], cd_provider.search_cover([ "A Passing Storm" ], format: "CD").fetch(:releases).pluck(:format)
+    assert_not_includes URI.decode_www_form(cd_provider.uri.query).to_h.fetch("query"), 'format:"Cassette"'
+
+    vinyl_provider = provider_for(data, "vinyl")
+    assert_equal [ '12" Vinyl' ], vinyl_provider.search(title: "A Passing Storm", format: "Vinyl").fetch(:releases).pluck(:format)
+    assert_includes URI.decode_www_form(vinyl_provider.uri.query).to_h.fetch("query"), 'format:"12\" Vinyl"'
   end
 
   test "queries the selected pressing and preserves track order and numbering" do
@@ -105,7 +143,7 @@ class MusicBrainzTest < ActiveSupport::TestCase
   end
 
   private
-    def provider_for(response)
-      TestProvider.new(response, lock_path: File.join(@directory, "rate-limit"))
+    def provider_for(response, lock = "rate-limit")
+      TestProvider.new(response, lock_path: File.join(@directory, lock))
     end
 end

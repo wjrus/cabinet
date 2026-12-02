@@ -2,14 +2,14 @@ class Collection < ApplicationRecord
   FIELD_KEY = /\A[a-z0-9][a-z0-9_]{0,39}\z/
   PRESET_FIELDS = {
     "general" => "",
-    "vinyl" => "label | Label\ncatalog_number | Catalog number\ncountry | Country\npressing | Pressing",
+    "music" => "label | Label\ncatalog_number | Catalog number\ncountry | Country\npressing | Pressing",
     "books" => "publisher | Publisher\nisbn | ISBN\nedition | Edition"
   }.freeze
 
   has_many :items, dependent: :destroy, inverse_of: :collection
 
   enum :visibility, { private: "private", public: "public" }, prefix: true, validate: true
-  enum :preset, { general: "general", vinyl: "vinyl", books: "books" }, validate: true
+  enum :preset, { general: "general", music: "music", books: "books" }, validate: true
 
   normalizes :name, with: ->(name) { name.strip }
   normalizes :slug, with: ->(slug) { slug.strip.downcase }

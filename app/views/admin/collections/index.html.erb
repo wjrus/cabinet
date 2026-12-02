@@ -14,9 +14,9 @@
     <% else %>
       <div class="empty-state">
         <h2>Start your first collection</h2>
-        <p>Choose a vinyl, books, or general preset. You can tailor each collection’s fields.</p>
+        <p>Choose a music, books, or general preset. You can tailor each collection’s fields.</p>
         <div class="actions">
-          <%= link_to "Vinyl collection", new_admin_collection_path(preset: :vinyl), class: "button" %>
+          <%= link_to "Music collection", new_admin_collection_path(preset: :music), class: "button" %>
           <%= link_to "Book collection", new_admin_collection_path(preset: :books), class: "button" %>
           <%= link_to "General collection", new_admin_collection_path(preset: :general), class: "button" %>
         </div>

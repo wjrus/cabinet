@@ -1,6 +1,6 @@
 # Cabinet
 
-Cabinet is a self-hosted web app for cataloging records, books, or any other collection. Collections can have different fields and can be published independently. The admin workspace handles cataloging. The public catalog provides search, format filters, sorting, and item pages.
+Cabinet is a self-hosted web app for cataloging physical collections such as records, CDs, cassettes, and books. Collections can have different fields and can be published independently. The admin workspace handles cataloging. The public catalog provides search, format filters, sorting, and item pages.
 
 ## Local development
 
@@ -14,9 +14,11 @@ For Google administrator sign-in, set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`
 
 For password sign-in without Google configured, run `bin/rails catalog:admin EMAIL=alice@example.org` and enter a password when prompted.
 
-Start `bin/dev`, then sign in at [localhost:3000/admin](http://localhost:3000/admin). Create a collection with the vinyl, books, or general preset, then add items. The public page only lists collections you publish. Custom fields and descriptions are public when a collection is published. The separate **Private notes** field stays in admin.
+Start `bin/dev`, then sign in at [localhost:3000/admin](http://localhost:3000/admin). Create a collection with the Music, Books, or General preset, then add items. The public page only lists collections you publish. Custom fields and descriptions are public when a collection is published. The separate **Private notes** field stays in admin.
 
-## Records and audio
+## Physical music and audio
+
+- A Music collection can mix records, discs, and tapes. Choose each item's format when cataloging it, or enter another physical format.
 
 - Choose or take separate front and back cover photos. For automatic cropping, keep all four sleeve edges visible against a contrasting surface. Cabinet automatically straightens and selects vinyl sleeve photos when it detects four clear edges. Use **Adjust crop** to move corners and choose a different crop, or keep the original. Cabinet stores an optimized, metadata-stripped image.
 - Enter barcodes manually or use the camera scanner. Camera scanning needs browser permission and a secure context such as HTTPS or localhost. It reads barcodes locally.

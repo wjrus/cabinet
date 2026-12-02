@@ -11,7 +11,16 @@ class MusicBrainz
   BASE_URL = "https://musicbrainz.org"
   RELEASE_SEARCH_URL = "#{BASE_URL}/ws/2/release"
   RELEASE_ID = /\A[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\z/i
-  VINYL_FORMATS = [ "Vinyl", '7" Vinyl', '10" Vinyl', '12" Vinyl', "Quad Vinyl" ].freeze
+  OTHER_PHYSICAL_FORMATS = [
+    '3" Vinyl', "Quad Vinyl", "Flexi-disc", '7" Flexi-disc', "VinylDisc", "VinylDisc (CD side)", "VinylDisc (Vinyl side)",
+    "Phonograph record", "Edison Diamond Disc", "Pathé disc", '7" Shellac', '10" Shellac', '12" Shellac',
+    "Acetate", '7" Acetate', '10" Acetate', '12" Acetate',
+    "Wax Cylinder", "Microcassette", "DCC", "DAT", "HDCD", "HQCD", "Blu-spec CD", "SHM-CD", "DTS CD",
+    "Mixed Mode CD", "Data CD", "Copy Control CD", "8cm CD", "8cm CD-R", "CD+G", "Minimax CD",
+    "Hybrid SACD", "Hybrid SACD (CD layer)", "Hybrid SACD (SACD layer)", "SHM-SACD",
+    "DualDisc", "DualDisc (CD side)", "DualDisc (DVD-Video side)", "DualDisc (DVD-Audio side)",
+    "DVD", "DVD-Video", "DVD-Audio", "Blu-ray", "VCD", "LaserDisc", '12" LaserDisc', "VHS"
+  ].freeze
   RESULT_LIMIT = 15
   RESPONSE_LIMIT = 256.kilobytes
   MINIMUM_INTERVAL = 1.05
@@ -35,18 +44,18 @@ class MusicBrainz
     nil
   end
 
-  def search(title: nil, creator: nil, catalog_number: nil, barcode: nil)
-    search_releases(search_query(title:, creator:, catalog_number:, barcode:))
+  def search(title: nil, creator: nil, catalog_number: nil, barcode: nil, format: nil)
+    search_releases(search_query(title:, creator:, catalog_number:, barcode:), format)
   end
 
-  def search_cover(phrases)
+  def search_cover(phrases, format: nil)
     raise InvalidQuery, "No clear text was found. Try a closer photo or search by title or artist." if phrases.empty?
 
     clauses = phrases.map do |text|
       term = phrase(text)
       "(release:#{term}^2 OR artist:#{term})"
     end
-    search_releases("(#{clauses.join(" OR ")}) AND #{vinyl_formats}")
+    search_releases(clauses.join(" OR "), format)
   end
 
   def tracklist(release_id:)
@@ -70,15 +79,29 @@ class MusicBrainz
   end
 
   private
-    def search_releases(query)
+    def search_releases(query, format_choice)
+      physical_formats = MusicFormat::MUSICBRAINZ_BY_CHOICE.values.flatten | OTHER_PHYSICAL_FORMATS
+      formats = if format_choice.blank?
+        physical_formats
+      elsif format_choice == "Vinyl"
+        MusicFormat::MUSICBRAINZ_BY_CHOICE.values_at(*MusicFormat::VINYL_CHOICES).flatten | [ '3" Vinyl', "Quad Vinyl" ]
+      else
+        MusicFormat::MUSICBRAINZ_BY_CHOICE.fetch(format_choice) do
+          raise InvalidQuery, "Choose a listed physical format or search all formats."
+        end
+      end
+
       uri = URI(RELEASE_SEARCH_URL)
-      uri.query = URI.encode_www_form(query: query, fmt: "json", limit: RESULT_LIMIT)
+      format_query = formats.map { |format| "format:#{phrase(format)}" }.join(" OR ")
+      uri.query = URI.encode_www_form(query: "(#{query}) AND (#{format_query})", fmt: "json", limit: RESULT_LIMIT)
       response = request_json(uri)
       releases = response["releases"]
       raise Unavailable unless releases.is_a?(Array)
 
       {
-        releases: objects(releases).first(RESULT_LIMIT).filter_map { |release| release_result(release) },
+        releases: objects(releases).first(RESULT_LIMIT).filter_map do |release|
+          release_result(release, physical_formats, formats)
+        end,
         more: response["count"].is_a?(Integer) && response["count"] > releases.size
       }
     end
@@ -109,11 +132,7 @@ class MusicBrainz
       end
       raise InvalidQuery, "Enter a title, artist, catalog number, or barcode to search." if terms.empty?
 
-      (terms << vinyl_formats).join(" AND ")
-    end
-
-    def vinyl_formats
-      "(#{VINYL_FORMATS.map { |format| "format:#{phrase(format)}" }.join(" OR ")})"
+      terms.join(" AND ")
     end
 
     def barcode_query(barcode)
@@ -126,7 +145,7 @@ class MusicBrainz
       # The same UPC-A is sometimes cataloged as an EAN-13 with a leading zero.
       variants << "0#{digits}" if digits.length == 12
       variants << digits[1..] if digits.length == 13 && digits.start_with?("0")
-      "(#{variants.map { |code| "barcode:#{phrase(code)}" }.join(" OR ")})"
+      variants.map { |code| "barcode:#{phrase(code)}" }.join(" OR ")
     end
 
     def phrase(value)
@@ -176,14 +195,16 @@ class MusicBrainz
       body
     end
 
-    def release_result(release)
+    def release_result(release, physical_formats, formats)
       id = release["id"]
       title = string(release["title"])
       return unless id.is_a?(String) && RELEASE_ID.match?(id) && title
 
       credits = objects(release["artist-credit"])
       labels = objects(release["label-info"])
-      media = objects(release["media"])
+      media = objects(release["media"]).pluck("format") & physical_formats
+      return unless media.intersect?(formats)
+
       date = string(release["date"])
 
       {
@@ -192,7 +213,7 @@ class MusicBrainz
         creator: credits.map { |credit| "#{credit["name"]}#{credit["joinphrase"]}" }.join.strip.presence,
         year: date&.slice(/\A\d{4}/),
         date: date,
-        format: joined_values(media.pluck("format"), separator: " + "),
+        format: media.join(" + "),
         barcode: string(release["barcode"]),
         label: joined_values(labels.filter_map { |entry| entry["label"]["name"] if entry["label"].is_a?(Hash) }),
         catalog_number: joined_values(labels.pluck("catalog-number")),
@@ -202,9 +223,9 @@ class MusicBrainz
       }.compact
     end
 
-    def joined_values(values, separator: ", ")
+    def joined_values(values)
       values.filter_map { |value| string(value) }.reject { |value| [ "[none]", "[no label]" ].include?(value) }
-        .uniq.join(separator).presence
+        .uniq.join(", ").presence
     end
 
     def objects(value)

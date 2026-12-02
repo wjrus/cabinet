@@ -1,14 +1,14 @@
 module Admin
   class MusicLookupsController < BaseController
     def create
-      fields = params.expect(music_lookup: [ :title, :creator, :catalog_number, :barcode, :release_id, :cover, :item_id ])
+      fields = params.expect(music_lookup: [ :title, :creator, :catalog_number, :barcode, :format, :release_id, :cover, :item_id ])
       provider = MusicBrainz.new
       if fields.key?(:release_id)
         render json: { tracklist: provider.tracklist(release_id: fields[:release_id]) }
       elsif fields.key?(:cover) || fields.key?(:item_id)
         raise MusicBrainz::NotConfigured unless MusicBrainz.configured?
 
-        render json: provider.search_cover(cover_phrases(fields))
+        render json: provider.search_cover(cover_phrases(fields), format: fields[:format])
       else
         render json: provider.search(**fields.to_h.symbolize_keys)
       end
@@ -33,7 +33,7 @@ module Admin
           return CoverText.read(CoverImage.prepare(fields[:cover]).fetch(:io))
         end
 
-        item = Item.joins(:collection).merge(Collection.vinyl).with_attached_cover.find_by(id: fields[:item_id])
+        item = Item.joins(:collection).merge(Collection.music).with_attached_cover.find_by(id: fields[:item_id])
         cover = item&.cover
         unless cover&.attached? && cover.byte_size.between?(1, CoverImage::MAX_BYTES) && cover.content_type == "image/webp"
           raise MusicBrainz::InvalidQuery, "Choose a front-cover photo first."

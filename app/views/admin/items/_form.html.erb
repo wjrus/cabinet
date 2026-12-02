@@ -1,8 +1,11 @@
-<% lookup_data = collection.vinyl? ? { controller: "music-lookup", music_lookup_url_value: admin_music_lookup_path } : {} %>
+<% lookup_data = collection.music? ? { controller: "music-lookup", music_lookup_url_value: admin_music_lookup_path } : {} %>
 <%= form_with model: [:admin, collection, item], class: "editor-form", data: lookup_data do |form| %>
   <%= render "shared/errors", record: item %>
-  <%= render "photos", form: form, item: item, collection: collection if collection.vinyl? %>
-  <% if collection.vinyl? %>
+  <% if collection.music? %>
+    <div class="form-panel">
+      <%= render "music_format", form: form, item: item %>
+    </div>
+    <%= render "photos", form: form, item: item, collection: collection %>
     <%= render "admin/music_lookups/lookup", item: item %>
   <% end %>
   <section class="form-panel form-section" aria-labelledby="item-details-heading">
@@ -13,13 +16,15 @@
         <%= form.text_field :title, required: true, maxlength: 240 %>
       </div>
       <div class="field">
-        <%= form.label :creator, collection.vinyl? ? "Artist" : collection.books? ? "Author" : "Creator" %>
+        <%= form.label :creator, collection.music? ? "Artist" : collection.books? ? "Author" : "Creator" %>
         <%= form.text_field :creator, maxlength: 160 %>
       </div>
-      <div class="field">
-        <%= form.label :format %>
-        <%= form.text_field :format, maxlength: 160, placeholder: ("e.g. 12″ LP or 7″ single" if collection.vinyl?) %>
-      </div>
+      <% unless collection.music? %>
+        <div class="field">
+          <%= form.label :format %>
+          <%= form.text_field :format, maxlength: 160 %>
+        </div>
+      <% end %>
       <div class="field">
         <%= form.label :year %>
         <%= form.number_field :year, min: 1, max: 9_999 %>
@@ -45,7 +50,7 @@
       <%= form.label :description, "Description" %>
       <%= form.text_area :description, rows: 4, maxlength: 10_000 %>
     </div>
-    <% if collection.vinyl? || item.tracklist.present? %>
+    <% if collection.music? || item.tracklist.present? %>
       <div class="field">
         <%= form.label :tracklist %>
         <%= form.text_area :tracklist, rows: 7, maxlength: 10_000, aria: { describedby: "tracklist-help" } %>
@@ -58,7 +63,7 @@
     </div>
   </section>
 
-  <%= render "photos", form: form, item: item, collection: collection unless collection.vinyl? %>
+  <%= render "photos", form: form, item: item, collection: collection unless collection.music? %>
 
   <div class="actions">
     <%= form.submit item.persisted? ? "Save changes" : "Add item", class: "button primary" %>

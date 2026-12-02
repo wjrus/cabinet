@@ -34,7 +34,7 @@ class CatalogTest < ActionDispatch::IntegrationTest
   test "admin catalogs unrelated collections, edits custom fields, and controls publication" do
     sign_in
     post admin_collections_path, params: { collection: {
-      name: "Synth Records", visibility: "public", preset: "vinyl", field_lines: "label | Record label"
+      name: "Synth Records", visibility: "public", preset: "music", field_lines: "label | Record label"
     } }
     records = Collection.find_by!(slug: "synth-records")
     assert_redirected_to admin_collection_path(records)
@@ -105,8 +105,53 @@ class CatalogTest < ActionDispatch::IntegrationTest
     assert_not_includes response.body, "Drawer token 716"
   end
 
+  test "a music collection catalogs and filters multiple physical formats" do
+    sign_in
+    get new_admin_collection_path, params: { preset: "music" }
+    assert_response :success
+    assert_select 'input[name="collection[preset]"][value="music"]'
+    assert_select "textarea", text: /Catalog number/
+    collection = Collection.create!(name: "Music Shelf", visibility: :public, preset: :music)
+
+    get new_admin_collection_item_path(collection)
+    assert_select 'select[name="item[format]"]' do
+      assert_select 'option[value="7″ Vinyl"][data-vinyl-sleeve="true"]', text: "7″ Vinyl"
+      assert_select 'option[value="CD"][data-vinyl-sleeve]', count: 0
+      assert_select 'option[value="CD"]', text: "CD"
+      assert_select 'option[value="Cassette"]', text: "Cassette"
+      assert_select "option", text: /digital/i, count: 0
+    end
+
+    post admin_collection_items_path(collection), params: { item: { title: "Harbor Lights", format: "7″ Vinyl" } }
+    assert_response :see_other
+    post admin_collection_items_path(collection), params: { item: { title: "Northbound", format: "CD" } }
+    assert_response :see_other
+    post admin_collection_items_path(collection), params: { item: {
+      title: "Field Recording", format: MusicFormat::CUSTOM, custom_format: " Transcription disc "
+    } }
+    item = collection.items.find_by!(title: "Field Recording")
+    assert_redirected_to edit_admin_collection_item_path(collection, item)
+    assert_equal "Transcription disc", item.format
+
+    get edit_admin_collection_item_path(collection, item)
+    assert_select 'option[selected][value="__custom__"]'
+    assert_select 'input[name="item[custom_format]"][value="Transcription disc"]'
+
+    patch admin_collection_item_path(collection, item), params: { item: {
+      format: "Cassette", custom_format: "Transcription disc"
+    } }
+    assert_response :see_other
+    assert_equal "Cassette", item.reload.format
+
+    get collection_path(collection.slug), params: { format_filter: "CD" }
+    assert_response :success
+    assert_select ".item-card h2", count: 1, text: "Northbound"
+    assert_select 'select[name="format_filter"] option', text: "Cassette"
+    assert_select 'select[name="format_filter"] option', text: "7″ Vinyl"
+  end
+
   test "front and back covers use controlled WebP routes and follow collection visibility" do
-    collection = Collection.create!(name: "Listening Shelf", visibility: :private, preset: :vinyl)
+    collection = Collection.create!(name: "Listening Shelf", visibility: :private, preset: :music)
     sign_in
 
     post admin_collection_items_path(collection), params: { item: {
@@ -165,7 +210,7 @@ class CatalogTest < ActionDispatch::IntegrationTest
   end
 
   test "rejects a mislabeled image without creating an item" do
-    collection = Collection.create!(name: "Listening Shelf", preset: :vinyl)
+    collection = Collection.create!(name: "Listening Shelf", preset: :music)
     sign_in
     mislabeled = Rack::Test::UploadedFile.new(StringIO.new("Plain text instead of an image"), "image/png", original_filename: "cover.png")
 

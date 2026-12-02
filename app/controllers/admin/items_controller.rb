@@ -36,11 +36,14 @@ module Admin
 
     def save_item(view, notice)
       attributes = params.expect(item: [
-        :title, :creator, :format, :year, :barcode, :source_url, :description, :private_notes, :tracklist,
+        :title, :creator, :format, :custom_format, :year, :barcode, :source_url, :description, :private_notes, :tracklist,
         :cover, :back_cover, :remove_cover, :remove_back_cover,
         { field_values: @collection.field_definitions.pluck("key") }
       ])
-      @item.assign_attributes(attributes.except(:field_values, :cover, :back_cover, :remove_cover, :remove_back_cover))
+      if @collection.music? && attributes[:format] == MusicFormat::CUSTOM
+        attributes[:format] = attributes[:custom_format].to_s
+      end
+      @item.assign_attributes(attributes.except(:custom_format, :field_values, :cover, :back_cover, :remove_cover, :remove_back_cover))
       if (values = attributes[:field_values])
         @item.field_values = @item.field_values.merge(values.to_h.transform_values { |value| value.to_s.strip })
       end

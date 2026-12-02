@@ -8,7 +8,7 @@
               <% if local_assigns[:item]&.persisted? && item.cover.attached? %>data-cover-item-id="<%= item.id %>"<% end %>>Search from cover photo</button>
       <button type="button" class="button button-secondary" hidden data-music-lookup-target="searchButton" data-action="music-lookup#search">Search item fields</button>
     </div>
-    <p class="field-help">Cabinet reads the cover locally and sends the detected text to MusicBrainz. A barcode takes priority in an item-field search.</p>
+    <p class="field-help">Cabinet reads the cover locally and sends the text to MusicBrainz. A listed format narrows the results. A barcode takes priority over other item fields.</p>
     <p class="lookup-status" role="status" data-music-lookup-target="status"></p>
     <label class="lookup-options" hidden data-music-lookup-target="options">
       <input type="checkbox" data-music-lookup-target="overwrite">

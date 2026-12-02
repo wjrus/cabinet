@@ -1,8 +1,22 @@
 module ApplicationHelper
-  PRESET_LABELS = { "vinyl" => "Vinyl", "books" => "Books", "general" => "General" }.freeze
+  PRESET_LABELS = { "music" => "Music", "books" => "Books", "general" => "General" }.freeze
 
   def preset_label(collection)
     PRESET_LABELS.fetch(collection.preset)
+  end
+
+  def music_format_options(format)
+    selected = MusicFormat.custom?(format) ? MusicFormat::CUSTOM : format
+    groups = MusicFormat::GROUPS.map do |group, choices|
+      options = choices.map do |choice, musicbrainz_formats|
+        [ choice, choice, { data: { musicbrainz_formats: musicbrainz_formats, vinyl_sleeve: (true if MusicFormat.vinyl_sleeve?(choice)) } } ]
+      end
+      [ group, options ]
+    end
+    safe_join([
+      grouped_options_for_select(groups, selected),
+      options_for_select([ [ "Other physical format", MusicFormat::CUSTOM ] ], selected)
+    ])
   end
 
   def use_title(title)

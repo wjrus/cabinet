@@ -1,0 +1,8 @@
+<div class="field music-format">
+  <%= form.label :format %>
+  <%= form.select :format, music_format_options(item.format), include_blank: "Choose a format" %>
+  <div class="field music-format-custom">
+    <%= form.label :custom_format, "Other physical format" %>
+    <%= form.text_field :custom_format, value: (item.format if MusicFormat.custom?(item.format)), maxlength: 160 %>
+  </div>
+</div>

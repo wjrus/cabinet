@@ -10,10 +10,10 @@ const DIRECTIONS = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], Ar
 export default class extends Controller {
   static targets = [
     "file", "camera", "cameraButton", "editor", "stage", "photo", "corner", "shape", "hint",
-    "adjustments", "result", "resultImage", "useButton", "previewButton", "originalButton", "status"
+    "adjustments", "result", "resultImage", "useButton", "previewButton", "originalButton", "status", "vinylHelp"
   ]
 
-  static values = { autoSelect: Boolean }
+  static values = { autoSelect: Boolean, formatField: String }
 
   connect() {
     this.revision = 0
@@ -21,6 +21,7 @@ export default class extends Controller {
     this.fileRevision = 0
     this.canReplaceFile = typeof DataTransfer === "function"
     this.cameraButtonTarget.hidden = !this.canReplaceFile || !("capture" in this.cameraTarget)
+    this.syncFormat()
   }
 
   disconnect() {
@@ -30,6 +31,23 @@ export default class extends Controller {
   beforeCache() {
     this.clearEditor()
     this.fileTarget.value = ""
+  }
+
+  get formatField() {
+    if (this.hasFormatFieldValue) return this.fileTarget.form?.elements.namedItem(this.formatFieldValue)
+  }
+
+  get vinylFormat() {
+    const field = this.formatField
+    return field?.selectedOptions ? field.selectedOptions[0]?.dataset.vinylSleeve === "true" : this.autoSelectValue
+  }
+
+  syncFormat(event) {
+    if (event && event.target !== this.formatField) return
+
+    const square = this.vinylFormat
+    this.vinylHelpTarget.hidden = !square
+    if (!this.originalFile) this.shapeTarget.value = square ? "square" : "natural"
   }
 
   choosePhoto() {
@@ -58,6 +76,8 @@ export default class extends Controller {
     if (!file) return
 
     const revision = this.revision
+    const square = this.vinylFormat
+    this.shapeTarget.value = square ? "square" : "natural"
     this.originalFile = file
     this.originalUsable = ORIGINAL_TYPES.includes(file.type) && file.size <= MAX_UPLOAD_BYTES
     this.setSelectionStatus(this.originalUsable ? "Original photo selected." : "This photo needs a JPEG copy or crop.")
@@ -92,7 +112,7 @@ export default class extends Controller {
       this.editorTarget.hidden = false
       this.adjustmentsTarget.open = true
       this.drawPhoto()
-      if (this.autoSelectValue && detected?.confident) await this.renderCrop(true)
+      if (square && detected?.confident) await this.renderCrop(true)
     } catch {
       if (revision !== this.revision) return
 

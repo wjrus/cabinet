@@ -2,8 +2,11 @@
 <% side = attachment == :back_cover ? :back : :front %>
 <% label = local_assigns.fetch(:label, "#{side.to_s.capitalize} cover photo") %>
 <% current_photo = side == :back ? item.back_cover : item.cover %>
-<div class="cover-input" data-controller="cover" data-cover-auto-select-value="<%= !!local_assigns[:square] %>"
-     data-action="turbo:before-cache@document->cover#beforeCache">
+<% square = !!local_assigns[:square] %>
+<% format_field = local_assigns[:format_field] %>
+<div class="cover-input" data-controller="cover" data-cover-auto-select-value="<%= square %>"
+     <% if format_field %>data-cover-format-field-value="<%= format_field %>"<% end %>
+     data-action="turbo:before-cache@document->cover#beforeCache<%= " change@document->cover#syncFormat" if format_field %>">
   <%= form.label attachment, label %>
   <% if item.persisted? && current_photo.attached? %>
     <% thumbnail = side == :back ? cover_asset_path(item, size: :thumb, side: :back) : cover_asset_path(item, size: :thumb) %>
@@ -11,7 +14,10 @@
   <% end %>
 
   <% help_id = form.field_id(attachment, :help) %>
-  <p id="<%= help_id %>" class="cover-input-help">Choose a JPEG, PNG, or WebP image up to 15 MB. For automatic cropping, include all four edges of the cover against a contrasting background.</p>
+  <p id="<%= help_id %>" class="cover-input-help">
+    Choose a JPEG, PNG, or WebP image up to 15 MB.
+    <span data-cover-target="vinylHelp" <%= "hidden" unless square %>>For automatic cropping, include all four edges of the cover against a contrasting background.</span>
+  </p>
   <div class="cover-input-actions">
     <%= form.file_field attachment, accept: "image/jpeg,image/png,image/webp", aria: { describedby: help_id }, data: { cover_target: "file", action: "change->cover#choosePhoto" } %>
     <input type="file" accept="image/*" capture="environment" hidden data-cover-target="camera" data-action="change->cover#capturePhoto">
@@ -36,8 +42,8 @@
         <label class="cover-input-shape">
           Crop shape
           <select data-cover-target="shape" data-action="change->cover#invalidateCrop">
-            <option value="natural" <%= "selected" unless local_assigns[:square] %>>Keep proportions</option>
-            <option value="square" <%= "selected" if local_assigns[:square] %>>Square</option>
+            <option value="natural" <%= "selected" unless square %>>Keep proportions</option>
+            <option value="square" <%= "selected" if square %>>Square</option>
           </select>
         </label>
         <button type="button" class="cover-input-button" data-action="cover#resetCorners">Reset corners</button>

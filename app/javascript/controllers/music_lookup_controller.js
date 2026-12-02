@@ -4,13 +4,16 @@ const fields = {
   title: "item[title]",
   creator: "item[creator]",
   year: "item[year]",
-  format: "item[format]",
   barcode: "item[barcode]",
   source_url: "item[source_url]",
   catalog_number: "item[field_values][catalog_number]",
   label: "item[field_values][label]",
   country: "item[field_values][country]"
 }
+
+const formatField = "item[format]"
+const customFormatField = "item[custom_format]"
+const customFormatValue = "__custom__"
 
 export default class extends Controller {
   static targets = ["searchButton", "coverButton", "status", "options", "overwrite", "results", "tracklistButton"]
@@ -43,6 +46,8 @@ export default class extends Controller {
       return
     }
 
+    const format = this.lookupFormat()
+    if (format) query.format = format
     return this.lookup(query, this.searchButtonTarget, "Searching MusicBrainz…", payload => this.showResults(payload))
   }
 
@@ -61,6 +66,8 @@ export default class extends Controller {
     const body = new FormData()
     if (file) body.append("music_lookup[cover]", file, "cover-photo")
     else body.append("music_lookup[item_id]", itemId)
+    const format = this.lookupFormat()
+    if (format) body.append("music_lookup[format]", format)
     return this.lookup(body, this.coverButtonTarget, "Reading cover text and searching MusicBrainz…", payload => {
       this.showResults(payload, "No releases matched the cover text. Try a closer photo or search by title or artist.")
     })
@@ -73,6 +80,11 @@ export default class extends Controller {
     this.tracklistButtonTarget.hidden = true
     this.selectedRelease = null
     this.overwriteTarget.checked = false
+  }
+
+  lookupFormat() {
+    const select = this.form.elements.namedItem(formatField)
+    if (select?.selectedOptions?.[0]?.dataset.musicbrainzFormats) return select.value
   }
 
   loadTracklist() {
@@ -182,7 +194,7 @@ export default class extends Controller {
   }
 
   applyRelease(release) {
-    let changed = false
+    let changed = this.applyFormat(release.format)
     for (const [key, name] of Object.entries(fields)) {
       const value = release[key]
       const input = this.form.elements.namedItem(name)
@@ -199,6 +211,34 @@ export default class extends Controller {
     this.statusTarget.textContent = changed
       ? "Release details added. Review the item and save when ready."
       : "The matching fields are already filled in."
+  }
+
+  applyFormat(value) {
+    const select = this.form.elements.namedItem(formatField)
+    if (!value || !select?.options || select.disabled) return false
+
+    const custom = this.form.elements.namedItem(customFormatField)
+    const current = select.value === customFormatValue ? custom?.value.trim() : select.value
+    if (current && !this.overwriteTarget.checked) return false
+
+    const name = value.trim().toLowerCase()
+    const option = Array.from(select.options).find(option => {
+      const aliases = JSON.parse(option.dataset.musicbrainzFormats ?? "[]")
+      return aliases.some(alias => alias.toLowerCase() === name)
+    })
+    if (option) {
+      if (select.value === option.value) return false
+
+      this.fillField(select, option.value)
+      return true
+    }
+
+    if (!custom || custom.readOnly || (custom.maxLength >= 0 && value.length > custom.maxLength)) return false
+    if (select.value === customFormatValue && custom.value === value) return false
+
+    this.fillField(select, customFormatValue)
+    this.fillField(custom, value)
+    return true
   }
 
   fillField(input, value) {

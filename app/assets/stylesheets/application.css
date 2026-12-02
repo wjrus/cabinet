@@ -78,12 +78,12 @@ img { display: block; max-width: 100%; }
 .pill { display: inline-block; padding: .18rem .55rem; border: 1px solid var(--line); border-radius: 99rem; color: var(--muted); font-size: .83rem; font-weight: 620; }
 .pill.published { background: var(--accent); color: var(--ink); border-color: var(--accent); }
 .type-icon { position: relative; display: grid; place-items: center; width: 3.15rem; aspect-ratio: 1; flex-shrink: 0; background: #e9e8db; border-radius: .28rem; color: var(--ink); }
-.collection-card-vinyl .type-icon { background: var(--accent); }
+.collection-card-music .type-icon { background: var(--accent); }
 .collection-card-books .type-icon { background: #efddc6; }
 .type-icon::before { content: ""; width: 58%; height: 62%; border: 1.5px solid; border-radius: .13rem; }
 .type-icon span { position: absolute; width: 42%; height: 1.5px; background: currentColor; }
-.collection-card-vinyl .type-icon::before { width: 65%; height: 65%; border-radius: 50%; }
-.collection-card-vinyl .type-icon span { width: 27%; height: 27%; background: transparent; border: 1.5px solid; border-radius: 50%; }
+.collection-card-music .type-icon::before { width: 65%; height: 65%; border-radius: 50%; }
+.collection-card-music .type-icon span { width: 27%; height: 27%; background: transparent; border: 1.5px solid; border-radius: 50%; }
 .collection-card-books .type-icon span { width: 1.5px; height: 62%; }
 
 .empty-state { display: grid; justify-items: start; gap: .75rem; padding: clamp(1.4rem, 5vw, 3.3rem); background: var(--surface); border: 1px solid var(--line); border-radius: .58rem; }
@@ -154,6 +154,8 @@ img { display: block; max-width: 100%; }
 .form-panel, .editor-form > .music-lookup, .editor-page > .audio-section { padding: clamp(1rem, 3vw, 1.6rem); border: 1px solid var(--line); border-radius: .55rem; background: var(--surface); }
 .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
 .field { gap: .28rem; min-width: 0; }
+.music-format-custom { margin-top: .55rem; }
+.music-format:not(:has(option[value="__custom__"]:checked)) .music-format-custom { display: none; }
 .field > label, .audio-form label { font-size: .94rem; font-weight: 630; }
 .field input:not([type=checkbox]), .field select, .field textarea, .audio-form input[type=text] { width: 100%; min-height: 2.7rem; padding: .42rem .6rem; background: #fff; color: var(--ink); border: 1px solid #bcc2b1; border-radius: .26rem; }
 .field textarea { min-height: 3.5rem; resize: vertical; }
