@@ -62,7 +62,14 @@ jobs:
           chmod 600 app/views/layouts/application.html.erb
           chmod 700 bin/docker-entrypoint
       - name: Build and start production services
-        run: docker compose up --build --detach --wait --wait-timeout 120
+        run: |
+          docker compose build app
+          docker compose run --rm --no-deps -T --entrypoint /bin/sh app -ec '
+            stat -c "%a %n" app/views/layouts/application.html.erb bin/docker-entrypoint
+            test -r app/views/layouts/application.html.erb
+            test -x bin/docker-entrypoint
+          '
+          docker compose up --no-build --detach --wait --wait-timeout 120
       - name: Check the catalog
         run: >-
           curl --fail --silent --show-error --max-time 10

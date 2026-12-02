@@ -23,13 +23,14 @@ RUN bundle install && \
     bundle exec bootsnap precompile -j 1 --gemfile
 
 COPY . .
-RUN bundle exec bootsnap precompile -j 1 app/ lib/ && \
+# Normalize checkout permissions before copying the source into the non-root runtime.
+RUN chmod -R u=rwX,go=rX /rails && \
+    bundle exec bootsnap precompile -j 1 app/ lib/ && \
     APP_HOST=assets.example.invalid SECRET_KEY_BASE_DUMMY=1 bin/rails assets:precompile
 
 FROM base
 COPY --from=build /usr/local/bundle /usr/local/bundle
-# Keep packaged source readable by Rails even when the checkout uses a restrictive umask.
-COPY --chmod=u=rwX,go=rX --from=build /rails /rails
+COPY --from=build /rails /rails
 RUN groupadd --gid 1000 rails && \
     useradd --uid 1000 --gid 1000 --create-home --shell /usr/sbin/nologin rails && \
     chown -R rails:rails storage log tmp
