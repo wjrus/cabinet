@@ -7,6 +7,19 @@ class CatalogTest < ActionDispatch::IntegrationTest
     @admin = CatalogAccount.create!(email: "catalog@example.com", password: PASSWORD)
   end
 
+  test "browser titles preserve punctuation and literal text" do
+    collection = Collection.create!(name: "Morgan's records & mixes <live>", visibility: :public)
+    item = collection.items.create!(title: "B-side's notes &amp; reviews")
+
+    get collection_path(collection.slug)
+    assert_response :success
+    assert_select "head > title", text: "#{collection.name} · Cabinet", count: 1
+
+    get collection_item_path(collection.slug, item)
+    assert_response :success
+    assert_select "head > title", text: "#{item.title} · Cabinet", count: 1
+  end
+
   test "anonymous visitors cannot catalog and signing out closes the admin session" do
     get admin_root_path
     assert_redirected_to new_session_path
