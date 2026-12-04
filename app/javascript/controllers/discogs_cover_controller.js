@@ -1,5 +1,5 @@
 import { Controller } from "@hotwired/stimulus"
-import { DiscogsCoverQueue } from "controllers/discogs_cover_queue"
+import { DiscogsCoverQueue, discogsThumbnail } from "controllers/discogs_cover_queue"
 
 const VIEWPORT_MARGIN = 240
 const queue = new DiscogsCoverQueue()
@@ -8,7 +8,7 @@ let observer
 
 export default class extends Controller {
   static targets = ["placeholder", "image"]
-  static values = { url: String }
+  static values = { url: String, cachedSource: String }
 
   connect() {
     if (typeof IntersectionObserver !== "function" || !this.hasImageTarget || !this.hasPlaceholderTarget) return
@@ -16,6 +16,7 @@ export default class extends Controller {
     const url = lookupUrl(this.urlValue)
     if (!url) return
 
+    this.thumbnail = discogsThumbnail(this.cachedSourceValue, url)
     this.entry = {
       url,
       distance: () => this.distance(),

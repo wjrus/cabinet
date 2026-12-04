@@ -6,12 +6,12 @@ module Catalog
 
     def show
       url = eligible_thumbnail
-      url = image_my_collection_item_discogs_cover_path(@collection, @item) if url && proxy_operator?
+      url = image_my_collection_item_discogs_cover_path(@collection, @item) if url && discogs_cover_proxy_enabled?
       render json: { thumbnail_url: url }
     end
 
     def image
-      return head :not_found unless proxy_operator?
+      return head :not_found unless discogs_cover_proxy_enabled?
 
       url = eligible_thumbnail
       cover = DiscogsCoverCache.new.fetch(url) if url
@@ -28,24 +28,12 @@ module Catalog
     end
 
     def eligible_thumbnail
-      cached_thumbnail(@item.discogs_release_id) if @item.discogs_cover_preview? && Discogs.configured?
-    end
-
-    def proxy_operator?
-      current_admin && (GoogleSignIn.password_enabled? || GoogleSignIn.admin_emails.one?)
+      DiscogsCoverCache.resolve_url(@item.discogs_release_id) if @item.discogs_cover_preview? && Discogs.configured?
     end
 
     def retry_later
       response.headers["Retry-After"] = "1"
       head :too_many_requests
-    end
-
-    def cached_thumbnail(release_id)
-      Rails.cache.fetch([ "discogs-thumbnail", release_id ], expires_in: 1.hour) do |_, options|
-        url = Discogs.new.release_thumbnail(release_id: release_id)
-        options.expires_in = 10.minutes unless url
-        url
-      end
     end
   end
 end

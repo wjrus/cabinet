@@ -122,7 +122,7 @@ function retryAfterDelay(retryAfter) {
   return Number.isFinite(delay) ? Math.max(MIN_REQUEST_INTERVAL, delay) : DEFAULT_RETRY_DELAY
 }
 
-function discogsThumbnail(value, endpoint) {
+export function discogsThumbnail(value, endpoint) {
   if (typeof value !== "string" || value.length > 2048) return null
 
   try {

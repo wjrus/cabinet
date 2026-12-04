@@ -46,8 +46,14 @@ module ApplicationHelper
   def discogs_cover_preview_data(item, collection)
     return unless current_account&.id == collection.owner_id && collection.music? && item.discogs_cover_preview? && Discogs.configured?
 
+    cached_source = DiscogsCoverCache.cached_url(item.discogs_release_id)
+    if cached_source && discogs_cover_proxy_enabled?
+      cached_source = image_my_collection_item_discogs_cover_path(collection, item)
+    end
+
     { controller: "discogs-cover", action: "turbo:before-cache@document->discogs-cover#beforeCache",
-      discogs_cover_url_value: my_collection_item_discogs_cover_path(collection, item) }
+      discogs_cover_url_value: my_collection_item_discogs_cover_path(collection, item),
+      discogs_cover_cached_source_value: cached_source }
   end
 
   def discogs_release_url(item)

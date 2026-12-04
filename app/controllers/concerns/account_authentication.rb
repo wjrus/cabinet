@@ -2,7 +2,7 @@ module AccountAuthentication
   extend ActiveSupport::Concern
 
   included do
-    helper_method :current_account, :current_admin
+    helper_method :current_account, :current_admin, :discogs_cover_proxy_enabled?
   end
 
   private
@@ -19,6 +19,10 @@ module AccountAuthentication
     return account if session[:account_authentication] == "password"
 
     account if account.google_managed_email? && GoogleSignIn.allowed_email?(account.email)
+  end
+
+  def discogs_cover_proxy_enabled?
+    current_admin && (GoogleSignIn.password_enabled? || GoogleSignIn.admin_emails.one?)
   end
 
   def authenticated_account

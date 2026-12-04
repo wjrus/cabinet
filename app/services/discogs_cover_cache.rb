@@ -12,6 +12,18 @@ class DiscogsCoverCache
     "image/webp" => /\ARIFF.{4}WEBP/mn
   }.freeze
 
+  def self.cached_url(release_id)
+    Rails.cache.read([ "discogs-thumbnail", release_id ])
+  end
+
+  def self.resolve_url(release_id)
+    Rails.cache.fetch([ "discogs-thumbnail", release_id ], expires_in: MAX_AGE) do |_, options|
+      url = Discogs.new.release_thumbnail(release_id: release_id)
+      options.expires_in = 10.minutes unless url
+      url
+    end
+  end
+
   def initialize(cache: CACHE)
     @cache = cache
   end

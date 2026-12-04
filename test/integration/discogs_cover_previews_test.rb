@@ -31,15 +31,16 @@ class DiscogsCoverPreviewsTest < ActionDispatch::IntegrationTest
     get my_collection_path(@collection)
     assert_response :success
     assert_select '[data-controller="discogs-cover"] [data-discogs-cover-target="image"][hidden]'
+    assert_select "[data-discogs-cover-cached-source-value=?]", image_path
     assert_select ".collection-sources a[href=?]", "https://www.discogs.com/release/#{RELEASE_ID}"
 
     get collection_path(@collection.slug)
     assert_response :success
-    assert_select "[data-discogs-cover-url-value=?]", preview_path
+    assert_select "[data-discogs-cover-url-value=?][data-discogs-cover-cached-source-value=?]", preview_path, image_path
 
     get collection_item_path(@collection.slug, @item)
     assert_response :success
-    assert_select "[data-discogs-cover-url-value=?]", preview_path
+    assert_select "[data-discogs-cover-url-value=?][data-discogs-cover-cached-source-value=?]", preview_path, image_path
 
     get preview_path, as: :json
     assert_response :success
@@ -47,6 +48,17 @@ class DiscogsCoverPreviewsTest < ActionDispatch::IntegrationTest
     assert_equal({ "thumbnail_url" => image_path }, response.parsed_body)
     assert_nil @item.reload.cover_art_mbid
     assert_not @item.public_cover_art?
+  end
+
+  test "an uncached release still renders a deferred preview" do
+    Rails.cache.delete(@cache_key)
+    sign_in(@owner)
+
+    get collection_path(@collection.slug), params: { view: "list" }
+    assert_response :success
+    assert_select "[data-discogs-cover-url-value=?]", preview_path
+    assert_select "[data-discogs-cover-cached-source-value]", count: 0
+    assert_nil DiscogsCoverCache.cached_url(RELEASE_ID)
   end
 
   test "a published collection's previews stay scoped to its owner" do
