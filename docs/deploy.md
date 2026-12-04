@@ -35,7 +35,7 @@ To enable Discogs release lookup, create a personal access token and set `DISCOG
 
 ### Administrator sign-in
 
-To use Google sign-in, set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `CABINET_ADMIN_EMAILS` in the server's `.env`. Enter the Gmail or Google Workspace email addresses allowed to administer Cabinet as a comma-separated list. Register `https://catalog.example.org/auth/google_oauth2/callback` as an authorized redirect URI on the Google OAuth web client, replacing the example hostname with `APP_HOST`. The URI must match exactly. [Google OAuth documentation](https://developers.google.com/identity/protocols/oauth2/web-server)
+To enable Google sign-in, set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in the server's `.env`. Set `CABINET_ADMIN_EMAILS` to the comma-separated Gmail or Google Workspace addresses allowed to administer the site. Register `https://catalog.example.org/auth/google_oauth2/callback` as an authorized redirect URI on the Google OAuth web client, replacing the example hostname with `APP_HOST`. The URI must match exactly. [Google OAuth documentation](https://developers.google.com/identity/protocols/oauth2/web-server)
 
 ### Start the services
 
@@ -45,7 +45,7 @@ To use Google sign-in, set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `CABI
 
 The script uses the application's `compose.yaml`, so you can also call it by absolute path. It fetches `main` from `origin`, validates Compose configuration quietly, builds the Rails image using current base images, and waits up to three minutes for the Rails and PostgreSQL health checks.
 
-The Rails service prepares the database on startup. Keep one Rails service instance and allow it to finish startup before routing traffic to it. With Google configured, use **Sign in with Google** at `/admin`. For password sign-in without Google configured, run `docker compose exec app bin/rails catalog:admin EMAIL=alice@example.org` and enter the password at the prompt. The same command resets an existing local administrator's password.
+The Rails service prepares the database on startup. Keep one Rails service instance and allow it to finish startup before routing traffic to it. With Google configured, use **Sign in with Google** and open **My collections**. For password sign-in without Google configured, run `docker compose exec app bin/rails catalog:admin EMAIL=alice@example.org` and enter the password at the prompt. The same command resets an existing local administrator's password.
 
 ## Reverse proxy
 
@@ -79,7 +79,7 @@ Use this format for access logs on both Cabinet virtual hosts. Replace any acces
 access_log /var/log/nginx/cabinet-access.log cabinet_path_only;
 ```
 
-Check `https://catalog.example.org/up`, then open `/admin`, sign in, and create an item with a photo. Verify browsing through the public hostname for any collection you publish. If you publish an audio file, verify playback and seeking through the proxy. For troubleshooting, use `docker compose ps` and `docker compose logs --tail=100 app db` on the server.
+Check `https://catalog.example.org/up`, then sign in, open **My collections**, and create an item with a photo. Verify browsing through the public hostname for any collection you publish. If you publish an audio file, verify playback and seeking through the proxy. For troubleshooting, use `docker compose ps` and `docker compose logs --tail=100 app db` on the server.
 
 ## Update
 
@@ -90,6 +90,8 @@ Take a backup before an update involving database migrations. Push the release t
 ```
 
 The script requires a clean `main` checkout and fast-forwards it to the fetched commit. If the update changes `scripts/deploy`, the script restarts with the new copy before building. After a Git deployment passes its service health checks, `.deployed-revision` records the deployed commit. Use `./scripts/deploy --no-pull` to deliberately build the source already on disk, such as an unpacked snapshot.
+
+The ownership migration assigns existing collections to the sole existing account, or to the sole existing account in `CABINET_ADMIN_EMAILS` when there are several. Make sure the setting identifies the original collection owner before running this migration on a shared installation.
 
 PostgreSQL minor updates can be pulled and applied during a maintenance window. A PostgreSQL major upgrade needs a separate migration procedure. Keep the PostgreSQL volume mounted at `/var/lib/postgresql` for the PostgreSQL 18 image.
 

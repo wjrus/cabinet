@@ -1,4 +1,4 @@
-module Admin
+module Catalog
   class AudioFilesController < BaseController
     include AudioStreaming
 
@@ -39,7 +39,7 @@ module Admin
     private
 
     def set_item
-      @collection = Collection.find(params[:collection_id])
+      @collection = current_account.collections.find(params[:collection_id])
       @item = @collection.items.find(params[:item_id])
     end
 
@@ -48,7 +48,7 @@ module Admin
     end
 
     def edit_item_path
-      edit_admin_collection_item_path(@collection, @item, anchor: "audio")
+      edit_my_collection_item_path(@collection, @item, anchor: "audio")
     end
   end
 end

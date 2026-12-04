@@ -5,7 +5,8 @@ class DiscogsCollectionImportTest < ActiveSupport::TestCase
                      "CollectionFolder", "Date Added", "Collection Notes" ].freeze
 
   setup do
-    @collection = Collection.create!(name: "Sample record library", preset: :vinyl)
+    @owner = CatalogAccount.create!(email: "import-owner@example.org", password: "example import password")
+    @collection = @owner.collections.create!(name: "Sample record library", preset: :vinyl)
     @service = DiscogsCollectionImport.new(@collection)
   end
 
@@ -29,7 +30,7 @@ class DiscogsCollectionImportTest < ActiveSupport::TestCase
 
   test "reimports up to the CSV multiplicity and leaves all existing copies untouched" do
     existing = @collection.items.create!(title: "Local title", discogs_release_id: "710012", private_notes: "Local shelf")
-    another_collection = Collection.create!(name: "Another record library", preset: :vinyl)
+    another_collection = @owner.collections.create!(name: "Another record library", preset: :vinyl)
     another_collection.items.create!(title: "Different collection", discogs_release_id: "710013")
     data = export([ sample_row, sample_row, sample_row(release_id: "710013", format: '10", EP') ])
 
@@ -42,7 +43,7 @@ class DiscogsCollectionImportTest < ActiveSupport::TestCase
   end
 
   test "classifies matching media from the same export and skips mismatches before counting copies" do
-    discs = Collection.create!(name: "Sample disc library", preset: :compact_disc)
+    discs = @owner.collections.create!(name: "Sample disc library", preset: :compact_disc)
     @collection.items.create!(title: "Existing local reference", discogs_release_id: "710015")
     data = export([
       sample_row(release_id: "710012", format: 'Vinyl, 10", EP + CD, Album'),

@@ -1,0 +1,21 @@
+<% use_title "My collections" %>
+<div class="shell">
+  <header class="page-intro admin-intro">
+    <h1>My collections</h1>
+    <%= link_to "New collection", new_my_collection_path, class: "button primary" %>
+  </header>
+  <section class="content-section" aria-label="Managed collections">
+    <% if @collections.any? %>
+      <div class="collection-grid">
+        <% @collections.each do |collection| %>
+          <%= render "shared/collection_card", collection: collection, destination: my_collection_path(collection), admin: true %>
+        <% end %>
+      </div>
+    <% else %>
+      <div class="empty-state">
+        <h2>No collections yet</h2>
+        <p>Create a collection to start adding items.</p>
+      </div>
+    <% end %>
+  </section>
+</div>

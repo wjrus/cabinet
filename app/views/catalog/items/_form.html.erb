@@ -1,11 +1,11 @@
 <% lookup_data = collection.music? ? {
-  controller: "music-lookup", music_lookup_url_value: admin_music_lookup_path,
+  controller: "music-lookup", music_lookup_url_value: my_music_lookup_path,
   music_lookup_new_item_value: item.new_record?, music_lookup_collection_id_value: collection.id.to_s,
   action: "change->music-lookup#updateCoverArtPreview"
 } : {} %>
 <% format_picker = collection.music? || collection.effective_format_choices.any? %>
-<% collection_destination = collection.visibility_public? ? collection_path(collection.slug) : admin_collection_path(collection) %>
-<%= form_with model: [:admin, collection, item], class: "editor-form", data: lookup_data do |form| %>
+<% collection_destination = collection.visibility_public? ? collection_path(collection.slug) : my_collection_path(collection) %>
+<%= form_with model: [:my, collection, item], class: "editor-form", data: lookup_data do |form| %>
   <%= render "shared/errors", record: item %>
   <section class="form-panel form-section" aria-labelledby="item-details-heading">
     <h2 id="item-details-heading">Item details</h2>
@@ -33,13 +33,13 @@
       <div class="field">
         <%= form.label :barcode %>
         <%= form.text_field :barcode, maxlength: 60, inputmode: "numeric" %>
-        <%= render "admin/music_lookups/scanner" %>
+        <%= render "catalog/music_lookups/scanner" %>
       </div>
     </div>
   </section>
 
   <% if collection.music? %>
-    <%= render "admin/music_lookups/lookup", item: item %>
+    <%= render "catalog/music_lookups/lookup", item: item %>
     <%= render "photos", form: form, item: item, collection: collection %>
     <%= render "cover_art", form: form, item: item %>
   <% end %>

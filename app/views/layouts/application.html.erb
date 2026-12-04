@@ -1,30 +1,50 @@
 <!DOCTYPE html>
-<html lang="en">
+<% account = current_account %>
+<% theme = account&.theme || "system" %>
+<html lang="en" data-theme="<%= theme %>">
   <head>
     <title><%= safe_join([content_for(:title), "Cabinet"].compact, " · ") %></title>
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="turbo-cache-control" content="no-cache">
-    <meta name="theme-color" content="#20241c">
+    <meta name="color-scheme" content="<%= theme == "system" ? "light dark" : theme %>">
+    <% if theme == "system" %>
+      <meta name="theme-color" content="#fffef8" media="(prefers-color-scheme: light)">
+      <meta name="theme-color" content="#222922" media="(prefers-color-scheme: dark)">
+    <% else %>
+      <meta name="theme-color" content="<%= theme == "dark" ? "#222922" : "#fffef8" %>">
+    <% end %>
     <%= favicon_link_tag "/favicon.ico" %>
     <%= csrf_meta_tags %>
     <%= csp_meta_tag %>
-    <%= stylesheet_link_tag "application", "cover", "music_lookup", "audio", "schema_builder", "collection_formats", "data-turbo-track": "reload" %>
+    <%= stylesheet_link_tag "application", "cover", "music_lookup", "audio", "schema_builder", "collection_formats", "accounts", "data-turbo-track": "reload" %>
+    <% unless theme == "light" %>
+      <%= stylesheet_link_tag "theme_dark", media: (theme == "system" ? "(prefers-color-scheme: dark)" : "all"), "data-turbo-track": "reload" %>
+    <% end %>
     <%= javascript_importmap_tags %>
   </head>
   <body>
     <a class="skip-link" href="#main">Skip to content</a>
-    <header class="site-header">
+    <header class="site-header<%= " site-header-signed-in" if account %>">
       <div class="shell site-header-inner">
         <%= link_to root_path, class: "wordmark" do %>
           <span class="brand-mark" aria-hidden="true"></span>Cabinet
         <% end %>
-        <nav aria-label="Main navigation">
-          <%= link_to "Browse", root_path, aria: { current: ("page" if current_page?(root_path)) } %>
-          <% if current_admin %>
-            <%= link_to "Admin", admin_root_path, aria: { current: ("page" if current_page?(admin_root_path)) } %>
-            <%= button_to "Sign out", session_path, method: :delete, class: "nav-button" %>
+        <nav class="site-nav" aria-label="Main navigation">
+          <% browse_current = current_page?(root_path) ? "page" : ("location" if %w[collections items].include?(controller_path)) %>
+          <%= link_to "Browse", root_path, class: "site-nav-link", aria: { current: browse_current } %>
+          <% if account %>
+            <% collections_current = current_page?(my_collections_path) ? "page" : ("location" if controller_path.start_with?("catalog/")) %>
+            <%= link_to "My collections", my_collections_path, class: "site-nav-link", aria: { current: collections_current } %>
+            <% if current_admin %>
+              <% admin_current = current_page?(admin_root_path) ? "page" : ("location" if controller_path.start_with?("admin/")) %>
+              <%= link_to "Admin", admin_root_path, class: "site-nav-link", aria: { current: admin_current } %>
+            <% end %>
+            <%= link_to account_path, class: "site-nav-link site-nav-account", aria: { label: "Account", current: ("page" if current_page?(account_path)) } do %>
+              <%= render "shared/account_avatar", account: account %>
+              <span class="site-nav-account-label">Account</span>
+            <% end %>
           <% else %>
-            <%= link_to "Sign in", new_session_path, class: "nav-button" %>
+            <%= link_to "Sign in", new_session_path, class: "nav-button", aria: { current: ("page" if current_page?(new_session_path)) } %>
           <% end %>
         </nav>
       </div>

@@ -21,6 +21,7 @@ class CoversController < ApplicationController
   private
 
   def visible_collections
-    current_admin ? Collection.all : Collection.visibility_public
+    scope = Collection.visibility_public
+    current_account ? scope.or(Collection.where(owner_id: current_account.id)) : scope
   end
 end

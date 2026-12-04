@@ -14,6 +14,7 @@ class Collection < ApplicationRecord
     "books" => { "publisher" => "Publisher", "isbn" => "ISBN", "edition" => "Edition" }
   }.freeze
 
+  belongs_to :owner, class_name: "CatalogAccount", inverse_of: :collections
   has_many :items, dependent: :destroy, inverse_of: :collection
 
   enum :visibility, { private: "private", public: "public" }, prefix: true, validate: true
@@ -87,7 +88,15 @@ class Collection < ApplicationRecord
   private
 
   def set_initial_slug
-    self.slug = name.to_s.parameterize if slug.blank?
+    return if slug.present?
+
+    base = name.to_s.parameterize
+    base = "collection" if base.blank? && name.present?
+    self.slug = if Collection.exists?(slug: base)
+      "#{base.first(87).delete_suffix('-')}-#{SecureRandom.hex(6)}"
+    else
+      base.first(100).delete_suffix("-")
+    end
   end
 
   def validate_field_definitions

@@ -3,11 +3,12 @@
   <nav aria-label="Breadcrumb" class="breadcrumbs"><%= link_to "Collections", root_path %></nav>
   <div class="collection-title-row">
     <h1><%= @collection.name %></h1>
-    <% if current_admin %>
+    <% if current_account&.id == @collection.owner_id %>
       <div class="actions">
-        <% if @collection.music? %><%= link_to "Import Discogs CSV", new_admin_collection_discogs_import_path(@collection), class: "button" %><% end %>
-        <%= link_to "Export CSV", new_admin_collection_csv_export_path(@collection), class: "button" %>
-        <%= link_to "Add item", new_admin_collection_item_path(@collection), class: "button primary" %>
+        <%= link_to "Settings", edit_my_collection_path(@collection), class: "button" %>
+        <% if @collection.music? %><%= link_to "Import Discogs CSV", new_my_collection_discogs_import_path(@collection), class: "button" %><% end %>
+        <%= link_to "Export CSV", new_my_collection_csv_export_path(@collection), class: "button" %>
+        <%= link_to "Add item", new_my_collection_item_path(@collection), class: "button primary" %>
       </div>
     <% end %>
   </div>

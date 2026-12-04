@@ -1,4 +1,4 @@
-module Admin
+module Catalog
   class MusicLookupsController < BaseController
     def create
       fields = params.expect(music_lookup: [ :provider, :collection_id, :title, :creator, :catalog_number, :barcode, :format, :page,
@@ -6,6 +6,7 @@ module Admin
       source = fields.delete(:provider).presence || "musicbrainz"
       query = fields.slice(:title, :creator, :catalog_number, :barcode, :format).to_h.symbolize_keys
       collection = lookup_collection(fields[:collection_id])
+      item = lookup_item(fields[:item_id], collection) if fields.key?(:item_id)
       if fields.key?(:artwork_musicbrainz_id) || fields.key?(:artwork_discogs_id)
         mbid = CoverArtArchive.new.resolve(musicbrainz_id: fields[:artwork_musicbrainz_id], discogs_id: fields[:artwork_discogs_id])
         render json: { cover_art_mbid: mbid, cover_art_url: CoverArtArchive.image_url(mbid) }
@@ -21,7 +22,7 @@ module Admin
       elsif fields.key?(:cover) || fields.key?(:item_id)
         raise MusicBrainz::NotConfigured unless MusicBrainz.configured?
 
-        render json: MusicBrainz.new.search_cover(cover_phrases(fields, collection), format: fields[:format], collection: collection)
+        render json: MusicBrainz.new.search_cover(cover_phrases(fields[:cover], item), format: fields[:format], collection: collection)
       else
         render json: MusicBrainz.new.search(**query, collection: collection)
       end
@@ -46,10 +47,15 @@ module Admin
       def lookup_collection(id)
         return if id.blank?
 
-        collection = Collection.find_by(id: id)
-        return collection if collection&.music?
+        collection = current_account.collections.find(id)
+        return collection if collection.music?
 
         raise MusicBrainz::InvalidQuery, "Choose a vinyl or compact disc collection."
+      end
+
+      def lookup_item(id, collection)
+        items = collection ? collection.items : Item.where(collection_id: current_account.collections.music.select(:id))
+        items.with_attached_cover.find(id)
       end
 
       def pressing_counts(collection, releases)
@@ -58,13 +64,9 @@ module Admin
         collection.items.where(discogs_release_id: releases.pluck(:id)).group(:discogs_release_id).count
       end
 
-      def cover_phrases(fields, collection)
-        if fields.key?(:cover)
-          return CoverText.read(CoverImage.prepare(fields[:cover]).fetch(:io))
-        end
+      def cover_phrases(upload, item)
+        return CoverText.read(CoverImage.prepare(upload).fetch(:io)) if upload
 
-        items = collection ? collection.items : Item.joins(:collection).merge(Collection.music)
-        item = items.with_attached_cover.find_by(id: fields[:item_id])
         cover = item&.cover
         unless cover&.attached? && cover.byte_size.between?(1, CoverImage::MAX_BYTES) && cover.content_type == "image/webp"
           raise MusicBrainz::InvalidQuery, "Choose a front-cover photo first."

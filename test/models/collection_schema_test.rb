@@ -1,19 +1,23 @@
 require "test_helper"
 
 class CollectionSchemaTest < ActiveSupport::TestCase
+  setup do
+    @owner = CatalogAccount.create!(email: "schema-owner@example.org", password: "example schema password")
+  end
+
   test "legacy field definitions and music lookup keys remain active text fields" do
-    old = Collection.create!(name: "Sample record sleeves", preset: "vinyl", field_definitions: [
+    old = @owner.collections.create!(name: "Sample record sleeves", preset: "vinyl", field_definitions: [
       { "key" => "catalog_number", "label" => "Catalog number" }
     ])
     assert_equal [ "catalog_number" ], old.active_fields.pluck("key")
     assert_equal "text", old.active_fields.sole.fetch("kind")
 
-    fresh = Collection.create!(name: "Sample discs", preset: "compact_disc")
+    fresh = @owner.collections.create!(name: "Sample discs", preset: "compact_disc")
     assert_includes fresh.active_fields.pluck("key"), "catalog_number"
   end
 
   test "schema preserves stable identities through rename, reordering, archive and restore" do
-    collection = Collection.create!(name: "Sample specimens", schema_fields: [
+    collection = @owner.collections.create!(name: "Sample specimens", schema_fields: [
       { label: "Shape", kind: "text" }, { label: "Length", kind: "number" }
     ])
     shape, length = collection.active_fields
@@ -30,7 +34,7 @@ class CollectionSchemaTest < ActiveSupport::TestCase
   end
 
   test "rejects submitted unknown identities and changes to a saved field type" do
-    collection = Collection.create!(name: "Sample maps", schema_fields: [ { label: "Region", kind: "text" } ])
+    collection = @owner.collections.create!(name: "Sample maps", schema_fields: [ { label: "Region", kind: "text" } ])
     identity = collection.active_fields.sole
 
     assert_not collection.update(schema_fields: [ identity.merge("kind" => "date") ])
@@ -41,7 +45,7 @@ class CollectionSchemaTest < ActiveSupport::TestCase
   end
 
   test "validates choice metadata and retains legacy choices on existing items" do
-    collection = Collection.create!(name: "Sample materials", schema_fields: [
+    collection = @owner.collections.create!(name: "Sample materials", schema_fields: [
       { label: "Surface", kind: "choice", options: "Matte\nGloss\n" }
     ])
     field = collection.active_fields.sole
@@ -57,7 +61,7 @@ class CollectionSchemaTest < ActiveSupport::TestCase
   end
 
   test "validates decimal numbers and Gregorian calendar dates without changing their storage format" do
-    collection = Collection.create!(name: "Sample leaves", schema_fields: [
+    collection = @owner.collections.create!(name: "Sample leaves", schema_fields: [
       { label: "Width", kind: "number" }, { label: "Collected on", kind: "date" }
     ])
     width, date = collection.active_fields.pluck("key")

@@ -1,14 +1,14 @@
 <% use_title "Collection settings" %>
 <div class="shell editor-page">
   <header class="page-intro">
-    <nav aria-label="Breadcrumb" class="breadcrumbs"><%= link_to "Catalog", admin_root_path %><%= link_to @collection.name, admin_collection_path(@collection) %></nav>
+    <nav aria-label="Breadcrumb" class="breadcrumbs"><%= link_to "My collections", my_collections_path %><%= link_to @collection.name, my_collection_path(@collection) %></nav>
     <h1>Collection settings</h1>
   </header>
   <%= render "form", collection: @collection %>
   <section class="danger-zone">
     <h2>Delete this collection</h2>
     <p>This permanently deletes its items, photos, and audio.</p>
-    <%= button_to "Delete collection", admin_collection_path(@collection), method: :delete, class: "button danger",
+    <%= button_to "Delete collection", my_collection_path(@collection), method: :delete, class: "button danger",
       form: { data: { turbo_confirm: "Permanently delete this collection and all its items?" } } %>
   </section>
 </div>

@@ -12,42 +12,42 @@ class Admin::DiscogsImportsControllerTest < ActionDispatch::IntegrationTest
 
   setup do
     @admin = CatalogAccount.create!(email: "import-admin@example.org", password: PASSWORD)
-    @music = Collection.create!(name: "Synthetic disc collection", visibility: :public, preset: :compact_disc)
+    @music = @admin.collections.create!(name: "Synthetic disc collection", visibility: :public, preset: :compact_disc)
   end
 
   test "only a signed-in administrator can open or submit a music collection import" do
     get collection_path(@music.slug)
     assert_select "a", text: "Import Discogs CSV", count: 0
-    get new_admin_collection_discogs_import_path(@music)
+    get new_my_collection_discogs_import_path(@music)
     assert_redirected_to new_session_path
-    post admin_collection_discogs_import_path(@music)
+    post my_collection_discogs_import_path(@music)
     assert_redirected_to new_session_path
 
     sign_in
     get collection_path(@music.slug)
-    assert_select "a[href=?]", new_admin_collection_discogs_import_path(@music), text: "Import Discogs CSV"
-    get admin_collection_path(@music)
-    assert_select "a[href=?]", new_admin_collection_discogs_import_path(@music), text: "Import Discogs CSV"
-    get new_admin_collection_discogs_import_path(@music)
+    assert_select "a[href=?]", new_my_collection_discogs_import_path(@music), text: "Import Discogs CSV"
+    get my_collection_path(@music)
+    assert_select "a[href=?]", new_my_collection_discogs_import_path(@music), text: "Import Discogs CSV"
+    get new_my_collection_discogs_import_path(@music)
     assert_response :success
     assert_select 'a[href="https://www.discogs.com/users/export"]'
-    assert_select 'form[action=?][enctype="multipart/form-data"]', admin_collection_discogs_import_path(@music)
+    assert_select 'form[action=?][enctype="multipart/form-data"]', my_collection_discogs_import_path(@music)
     assert_select 'input[type="file"][name="discogs_csv"][required]'
     assert_includes response.headers.fetch("Cache-Control"), "no-store"
 
-    general = Collection.create!(name: "Synthetic object collection")
-    get admin_collection_path(general)
+    general = @admin.collections.create!(name: "Synthetic object collection")
+    get my_collection_path(general)
     assert_select "a", text: "Import Discogs CSV", count: 0
-    get new_admin_collection_discogs_import_path(general)
+    get new_my_collection_discogs_import_path(general)
     assert_response :not_found
-    post admin_collection_discogs_import_path(general)
+    post my_collection_discogs_import_path(general)
     assert_response :not_found
   end
 
   test "reports import counts on the requested public collection without storing the upload" do
     sign_in
     @music.items.create!(title: "Existing local title", discogs_release_id: "987650001", format: "Album")
-    other = Collection.create!(name: "Other disc collection", preset: :compact_disc)
+    other = @admin.collections.create!(name: "Other disc collection", preset: :compact_disc)
     other.items.create!(title: "Other collection copy", discogs_release_id: "987650002", format: "Other CD")
 
     assert_no_difference("ActiveStorage::Blob.count") do
@@ -66,14 +66,14 @@ class Admin::DiscogsImportsControllerTest < ActionDispatch::IntegrationTest
     @music.visibility_private!
     upload(@music)
     assert_response :see_other
-    assert_redirected_to admin_collection_path(@music)
+    assert_redirected_to my_collection_path(@music)
     assert_equal 2, @music.items.count
   end
 
   test "missing or invalid files render recoverable errors without creating items" do
     sign_in
     assert_no_difference("Item.count") do
-      post admin_collection_discogs_import_path(@music), params: { discogs_csv: "not-an-upload" }
+      post my_collection_discogs_import_path(@music), params: { discogs_csv: "not-an-upload" }
       assert_response :unprocessable_content
       assert_includes response.body, "Choose a Discogs collection CSV file."
 
@@ -88,7 +88,7 @@ class Admin::DiscogsImportsControllerTest < ActionDispatch::IntegrationTest
 
   def sign_in
     post session_path, params: { email: @admin.email, password: PASSWORD }
-    assert_redirected_to admin_root_path
+    assert_redirected_to my_collections_path
   end
 
   def upload(collection, contents = CSV)
@@ -96,7 +96,7 @@ class Admin::DiscogsImportsControllerTest < ActionDispatch::IntegrationTest
       file.write(contents)
       file.flush
       csv = Rack::Test::UploadedFile.new(file.path, "text/csv", true, original_filename: "example-collection.csv")
-      post admin_collection_discogs_import_path(collection), params: { discogs_csv: csv }
+      post my_collection_discogs_import_path(collection), params: { discogs_csv: csv }
     end
   end
 end

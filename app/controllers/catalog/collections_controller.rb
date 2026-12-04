@@ -1,9 +1,9 @@
-module Admin
+module Catalog
   class CollectionsController < BaseController
     before_action :set_collection, only: %i[show edit update destroy]
 
     def index
-      @collections = Collection.order(:name, :id)
+      @collections = current_account.collections.order(:name, :id)
     end
 
     def show
@@ -11,16 +11,20 @@ module Admin
     end
 
     def new
-      @collection = Collection.new(preset: Collection.presets.key?(params[:preset]) ? params[:preset] : :general)
+      preset = params[:preset]
+      @collection = current_account.collections.build(preset: preset) if Collection.presets.key?(preset)
     end
 
     def create
-      @collection = Collection.new(collection_params)
+      @collection = current_account.collections.build(collection_params)
       if @collection.save
-        redirect_to admin_collection_path(@collection), notice: "Collection created.", status: :see_other
+        redirect_to my_collection_path(@collection), notice: "Collection created.", status: :see_other
       else
         render :new, formats: [ :html ], status: :unprocessable_content
       end
+    rescue ActiveRecord::RecordNotUnique
+      @collection.errors.add(:slug, :taken)
+      render :new, formats: [ :html ], status: :unprocessable_content
     end
 
     def edit
@@ -29,7 +33,7 @@ module Admin
     def update
       attributes = collection_params.except(:preset)
       if @collection.with_lock { @collection.update(attributes) }
-        redirect_to admin_collection_path(@collection), notice: "Collection updated.", status: :see_other
+        redirect_to my_collection_path(@collection), notice: "Collection updated.", status: :see_other
       else
         render :edit, formats: [ :html ], status: :unprocessable_content
       end
@@ -37,13 +41,13 @@ module Admin
 
     def destroy
       @collection.destroy!
-      redirect_to admin_root_path, notice: "Collection deleted.", status: :see_other
+      redirect_to my_collections_path, notice: "Collection deleted.", status: :see_other
     end
 
     private
 
     def set_collection
-      @collection = Collection.find(params[:id])
+      @collection = current_account.collections.find(params[:id])
     end
 
     def collection_params

@@ -2,9 +2,11 @@ require "test_helper"
 
 class GoogleSignInTest < ActionDispatch::IntegrationTest
   ADMIN_EMAIL = "operator@example.org"
+  MEMBER_EMAIL = "listener@example.net"
   SUBJECT = "100000000000000000001"
   PASSWORD = "example sign-in password"
   GOOGLE_PATH = "/auth/google_oauth2"
+  AVATAR_URL = "https://lh3.googleusercontent.com/a/synthetic-profile"
   SETTINGS = {
     "GOOGLE_CLIENT_ID" => "local-test-client",
     "GOOGLE_CLIENT_SECRET" => "local-test-placeholder",
@@ -30,8 +32,10 @@ class GoogleSignInTest < ActionDispatch::IntegrationTest
       google_callback(email: "Operator@example.org")
     end
 
-    assert_redirected_to admin_root_path
-    assert_equal SUBJECT, CatalogAccount.find_by!(email: ADMIN_EMAIL).google_subject
+    assert_redirected_to my_collections_path
+    account = CatalogAccount.find_by!(email: ADMIN_EMAIL)
+    assert_equal SUBJECT, account.google_subject
+    assert account.google_managed_email?
     get admin_root_path
     assert_response :success
   end
@@ -43,16 +47,23 @@ class GoogleSignInTest < ActionDispatch::IntegrationTest
       google_callback
     end
 
-    assert_redirected_to admin_root_path
+    assert_redirected_to my_collections_path
     assert_equal SUBJECT, account.reload.google_subject
   end
 
-  test "unlisted Google accounts cannot sign in or create an admin" do
-    assert_no_difference("CatalogAccount.count") do
-      google_callback(email: "operator+alternate@example.org")
+  test "a verified ordinary Google account signs in without site administration" do
+    assert_difference("CatalogAccount.count", 1) do
+      google_callback(email: MEMBER_EMAIL, hosted_domain: nil, name: "  Sample   Listener  ", picture: AVATAR_URL)
     end
 
-    assert_denied
+    assert_redirected_to my_collections_path
+    account = CatalogAccount.find_by!(google_subject: SUBJECT)
+    assert_equal MEMBER_EMAIL, account.email
+    assert_equal "Sample Listener", account.display_name
+    assert_equal AVATAR_URL, account.google_avatar_url
+    assert_equal "system", account.theme
+    assert_not account.google_managed_email?
+    assert_member_session
   end
 
   test "unverified allowlisted accounts cannot sign in or create an admin" do
@@ -63,17 +74,28 @@ class GoogleSignInTest < ActionDispatch::IntegrationTest
     assert_denied
   end
 
-  test "Google accounts using an external email cannot link an admin on first sign-in" do
+  test "an external email cannot link an existing password operator" do
+    account = CatalogAccount.create!(email: ADMIN_EMAIL, password: PASSWORD)
+
     assert_no_difference("CatalogAccount.count") do
       google_callback(hosted_domain: nil)
     end
 
     assert_denied
+    assert_nil account.reload.google_subject
+  end
+
+  test "an allowlisted external email can join without site administration" do
+    google_callback(hosted_domain: nil)
+
+    assert_redirected_to my_collections_path
+    assert_not CatalogAccount.find_by!(google_subject: SUBJECT).google_managed_email?
+    assert_member_session
   end
 
   test "an allowlisted email cannot sign in with a different subject after linking" do
     google_callback
-    assert_redirected_to admin_root_path
+    assert_redirected_to my_collections_path
     delete session_path
 
     assert_no_difference("CatalogAccount.count") do
@@ -84,15 +106,50 @@ class GoogleSignInTest < ActionDispatch::IntegrationTest
     assert_equal SUBJECT, CatalogAccount.find_by!(email: ADMIN_EMAIL).google_subject
   end
 
-  test "removing a Google admin from the allowlist closes an existing session" do
+  test "a mismatched userinfo subject cannot create a member" do
+    assert_no_difference("CatalogAccount.count") do
+      google_callback(email: MEMBER_EMAIL, claim_subject: "100000000000000000002")
+    end
+
+    assert_denied
+  end
+
+  test "returning members are matched by their subject when their profile changes" do
+    google_callback(email: MEMBER_EMAIL, name: "Sample listener", picture: AVATAR_URL)
+    account = CatalogAccount.find_by!(google_subject: SUBJECT)
+    account.update!(theme: "dark")
+    delete session_path
+
+    assert_no_difference("CatalogAccount.count") do
+      google_callback(email: "updated@example.net", name: "Updated listener", picture: "https://lh3.googleusercontent.com.example.org/a/fake")
+    end
+
+    assert_redirected_to my_collections_path
+    assert_equal "updated@example.net", account.reload.email
+    assert_equal "Updated listener", account.display_name
+    assert_equal "dark", account.theme
+    assert_nil account.google_avatar_url
+  end
+
+  test "a previously managed account with an unmanaged email loses administration" do
     google_callback
-    assert_redirected_to admin_root_path
+    assert_redirected_to my_collections_path
+    get admin_root_path
+    assert_response :success
+
+    google_callback(hosted_domain: nil)
+    assert_redirected_to my_collections_path
+    assert_member_session
+  end
+
+  test "removing an allowlisted Google admin leaves their member session active" do
+    google_callback
+    assert_redirected_to my_collections_path
     get admin_root_path
     assert_response :success
 
     ENV["CABINET_ADMIN_EMAILS"] = "someone@example.net"
-    get admin_root_path
-    assert_redirected_to new_session_path
+    assert_member_session
   end
 
   test "password sign-in works only while Google credentials are unconfigured" do
@@ -112,7 +169,7 @@ class GoogleSignInTest < ActionDispatch::IntegrationTest
     assert_select "form[action=?]", GOOGLE_PATH, count: 0
 
     post session_path, params: { email: account.email, password: PASSWORD }
-    assert_redirected_to admin_root_path
+    assert_redirected_to my_collections_path
     get admin_root_path
     assert_response :success
   end
@@ -164,8 +221,8 @@ class GoogleSignInTest < ActionDispatch::IntegrationTest
   end
 
   private
-    def google_callback(email: ADMIN_EMAIL, uid: SUBJECT, verified: true, hosted_domain: "example.org")
-      claims = { email: email, email_verified: verified, sub: uid, hd: hosted_domain }.compact
+    def google_callback(email: ADMIN_EMAIL, uid: SUBJECT, verified: true, hosted_domain: "example.org", claim_subject: uid, name: nil, picture: nil)
+      claims = { email: email, email_verified: verified, sub: claim_subject, hd: hosted_domain, name: name, picture: picture }.compact
       OmniAuth.config.mock_auth[:google_oauth2] = OmniAuth::AuthHash.new(
         provider: "google_oauth2",
         uid: uid,
@@ -179,5 +236,14 @@ class GoogleSignInTest < ActionDispatch::IntegrationTest
       assert_redirected_to new_session_path
       get admin_root_path
       assert_redirected_to new_session_path
+    end
+
+    def assert_member_session
+      get admin_root_path
+      assert_redirected_to my_collections_path
+      get my_collections_path
+      assert_response :success
+      get new_session_path
+      assert_redirected_to my_collections_path
     end
 end

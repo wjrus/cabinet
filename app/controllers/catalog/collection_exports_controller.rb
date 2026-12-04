@@ -1,4 +1,4 @@
-module Admin
+module Catalog
   class CollectionExportsController < BaseController
     before_action :set_collection
     helper_method :collection_destination
@@ -16,11 +16,11 @@ module Admin
     private
 
     def set_collection
-      @collection = Collection.find(params[:collection_id])
+      @collection = current_account.collections.find(params[:collection_id])
     end
 
     def collection_destination
-      @collection.visibility_public? ? collection_path(@collection.slug) : admin_collection_path(@collection)
+      @collection.visibility_public? ? collection_path(@collection.slug) : my_collection_path(@collection)
     end
   end
 end

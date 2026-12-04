@@ -1,6 +1,7 @@
 Rails.application.routes.draw do
   root "collections#index"
   resource :session, only: %i[new create destroy]
+  resource :account, only: %i[show update]
   get "auth/google_oauth2/callback" => "sessions#google", as: :google_oauth_callback
   get "auth/failure" => "sessions#google_failure"
   resources :collections, only: :show, param: :slug do
@@ -12,9 +13,12 @@ Rails.application.routes.draw do
   get "audio/:id" => "audio_files#show", as: :audio_playback
 
   namespace :admin do
-    root "collections#index"
+    root "dashboard#show"
+  end
+
+  scope :my, as: :my, module: :catalog do
     resource :music_lookup, only: :create
-    resources :collections, except: :index do
+    resources :collections do
       resource :discogs_import, only: %i[new create]
       resource :csv_export, only: %i[new show], controller: "collection_exports"
       resources :items, except: %i[index show] do

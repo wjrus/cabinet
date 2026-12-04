@@ -5,7 +5,7 @@
     <h1>Export CSV</h1>
   </header>
 
-  <%= form_with url: admin_collection_csv_export_path(@collection, format: :csv), method: :get,
+  <%= form_with url: my_collection_csv_export_path(@collection, format: :csv), method: :get,
         class: "editor-form form-panel", data: { turbo: false } do |form| %>
     <p>Download every item in this collection with its metadata and active custom fields.</p>
     <div class="field">

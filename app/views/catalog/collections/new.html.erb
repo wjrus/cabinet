@@ -1,0 +1,25 @@
+<% type_selected = @collection && Collection.presets.key?(@collection.preset) %>
+<% page_title = type_selected ? "New #{preset_label(@collection)} collection" : "New collection" %>
+<% use_title page_title %>
+<div class="shell editor-page">
+  <header class="page-intro">
+    <nav aria-label="Breadcrumb" class="breadcrumbs">
+      <%= link_to "My collections", my_collections_path %>
+      <% if type_selected %><%= link_to "Choose a collection type", new_my_collection_path %><% end %>
+    </nav>
+    <h1><%= page_title %></h1>
+  </header>
+  <% if type_selected %>
+    <%= render "form", collection: @collection %>
+  <% else %>
+    <section class="form-panel" aria-labelledby="collection-type-heading">
+      <%= render "shared/errors", record: @collection if @collection %>
+      <h2 id="collection-type-heading">Choose a collection type</h2>
+      <div class="preset-options">
+        <% Collection.presets.each_key do |preset| %>
+          <%= link_to ApplicationHelper::PRESET_LABELS.fetch(preset), new_my_collection_path(preset: preset), class: "button" %>
+        <% end %>
+      </div>
+    </section>
+  <% end %>
+</div>

@@ -1,0 +1,13 @@
+<% use_title "Site admin" %>
+<div class="shell editor-page">
+  <header class="page-intro">
+    <h1>Site admin</h1>
+  </header>
+  <section class="form-panel" aria-label="Site overview">
+    <dl class="item-details">
+      <div><dt>Accounts</dt><dd><%= number_with_delimiter(@account_count) %></dd></div>
+      <div><dt>Collections</dt><dd><%= number_with_delimiter(@collection_count) %></dd></div>
+      <div><dt>Public collections</dt><dd><%= number_with_delimiter(@public_collection_count) %></dd></div>
+    </dl>
+  </section>
+</div>

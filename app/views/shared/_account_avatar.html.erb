@@ -1,0 +1,7 @@
+<% name = account.display_name.presence || account.email %>
+<span class="account-avatar" aria-hidden="true">
+  <span><%= name.each_grapheme_cluster.first&.upcase %></span>
+  <% if CatalogAccount.trusted_google_avatar_url?(account.google_avatar_url) %>
+    <%= image_tag account.google_avatar_url, alt: "", width: 40, height: 40, decoding: "async", referrerpolicy: "no-referrer" %>
+  <% end %>
+</span>

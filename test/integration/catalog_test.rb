@@ -8,7 +8,7 @@ class CatalogTest < ActionDispatch::IntegrationTest
   end
 
   test "browser titles preserve punctuation and literal text" do
-    collection = Collection.create!(name: "Morgan's records & mixes <live>", visibility: :public)
+    collection = @admin.collections.create!(name: "Morgan's records & mixes <live>", visibility: :public)
     item = collection.items.create!(title: "B-side's notes &amp; reviews")
 
     get collection_path(collection.slug)
@@ -20,12 +20,12 @@ class CatalogTest < ActionDispatch::IntegrationTest
     assert_select "head > title", text: "#{item.title} · Cabinet", count: 1
   end
 
-  test "anonymous visitors cannot catalog and signing out closes the admin session" do
-    get admin_root_path
+  test "anonymous visitors cannot catalog and signing out closes the account session" do
+    get my_collections_path
     assert_redirected_to new_session_path
 
     assert_no_difference("Collection.count") do
-      post admin_collections_path, params: { collection: { name: "Unapproved collection" } }
+      post my_collections_path, params: { collection: { name: "Unapproved collection" } }
     end
     assert_redirected_to new_session_path
 
@@ -34,56 +34,56 @@ class CatalogTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "Email or password is incorrect."
 
     sign_in
-    get admin_root_path
+    get my_collections_path
     assert_response :success
     assert_includes response.headers.fetch("Cache-Control"), "no-store"
 
     delete session_path
     assert_redirected_to root_path
-    get admin_root_path
+    get my_collections_path
     assert_redirected_to new_session_path
   end
 
   test "admin catalogs unrelated collections, edits custom fields, and controls publication" do
     sign_in
-    post admin_collections_path, params: { collection: {
+    post my_collections_path, params: { collection: {
       name: "Synth Records", visibility: "public", preset: "vinyl"
     } }
     records = Collection.find_by!(slug: "synth-records")
-    assert_redirected_to admin_collection_path(records)
+    assert_redirected_to my_collection_path(records)
 
-    post admin_collections_path, params: { collection: {
+    post my_collections_path, params: { collection: {
       name: "Model Trains", visibility: "private", preset: "general", schema_fields_present: "1",
       schema_fields: { "0" => { label: "Manufacturer", kind: "text" }, "1" => { label: "Series", kind: "text" } }
     } }
     trains = Collection.find_by!(slug: "model-trains")
     manufacturer, series = trains.active_fields.pluck("key")
-    assert_redirected_to admin_collection_path(trains)
+    assert_redirected_to my_collection_path(trains)
 
-    get new_admin_collection_item_path(trains)
+    get new_my_collection_item_path(trains)
     assert_response :success
     assert_select "input[name=?]", "item[field_values][#{manufacturer}]"
     assert_select 'input[name="item[field_values][label]"]', count: 0
 
-    post admin_collection_items_path(trains), params: { item: {
+    post my_collection_items_path(trains), params: { item: {
       title: "Coastline Locomotive", creator: "North Spur Workshop", format: "HO Scale", year: 1996,
       private_notes: "Drawer token 716", field_values: { manufacturer => " North Spur ", undeclared: "Do not save" }
     } }
     train = trains.items.sole
-    assert_redirected_to edit_admin_collection_item_path(trains, train)
+    assert_redirected_to edit_my_collection_item_path(trains, train)
     assert_equal({ manufacturer => "North Spur" }, train.field_values)
 
-    patch admin_collection_item_path(trains, train), params: { item: {
+    patch my_collection_item_path(trains, train), params: { item: {
       title: "Coastline Express", field_values: { series => "Bay Window" }
     } }
-    assert_redirected_to edit_admin_collection_item_path(trains, train)
+    assert_redirected_to edit_my_collection_item_path(trains, train)
     assert_equal({ manufacturer => "North Spur", series => "Bay Window" }, train.reload.field_values)
 
-    patch admin_collection_item_path(records, train), params: { item: { title: "Wrong collection" } }
+    patch my_collection_item_path(records, train), params: { item: { title: "Wrong collection" } }
     assert_response :not_found
     assert_equal "Coastline Express", train.reload.title
 
-    get admin_collection_path(trains), params: { q: "Drawer token 716" }
+    get my_collection_path(trains), params: { q: "Drawer token 716" }
     assert_response :success
     assert_includes response.body, train.title
 
@@ -97,8 +97,8 @@ class CatalogTest < ActionDispatch::IntegrationTest
     get collection_item_path(trains.slug, train)
     assert_response :not_found
 
-    patch admin_collection_path(trains), params: { collection: { visibility: "public" } }
-    assert_redirected_to admin_collection_path(trains)
+    patch my_collection_path(trains), params: { collection: { visibility: "public" } }
+    assert_redirected_to my_collection_path(trains)
     delete session_path
 
     get collection_path(trains.slug), params: { q: "bay window", format_filter: "HO Scale" }
@@ -127,15 +127,22 @@ class CatalogTest < ActionDispatch::IntegrationTest
 
   test "vinyl and compact disc collections expose different entry forms and filters" do
     sign_in
-    get new_admin_collection_path, params: { preset: "vinyl" }
+    get new_my_collection_path
+    assert_response :success
+    assert_select "form[action=?]", my_collections_path, count: 0
+    assert_select "a[href=?]", new_my_collection_path(preset: :vinyl), text: "Vinyl"
+    assert_select "a[href=?]", new_my_collection_path(preset: :compact_disc), text: "Compact Disc"
+
+    get new_my_collection_path, params: { preset: "vinyl" }
     assert_response :success
     assert_select 'input[name="collection[preset]"][value="vinyl"]'
-    assert_select "a[href=?]", new_admin_collection_path(preset: :compact_disc), text: "Compact Disc"
     assert_select 'input[value="Catalog number"]'
-    records = Collection.create!(name: "Record Shelf", visibility: :public, preset: :vinyl)
-    discs = Collection.create!(name: "CD Shelf", visibility: :public, preset: :compact_disc)
+    assert_select 'input[name="collection[format_choices][]"]', count: 0
+    assert_select 'select[name="collection[visibility]"] option[value="private"][selected]', text: "Private"
+    records = @admin.collections.create!(name: "Record Shelf", visibility: :public, preset: :vinyl)
+    discs = @admin.collections.create!(name: "CD Shelf", visibility: :public, preset: :compact_disc)
 
-    get new_admin_collection_item_path(records)
+    get new_my_collection_item_path(records)
     assert_select 'label[for="item_format"]', text: "Record size"
     assert_select 'select[name="item[format]"]' do
       assert_select 'option[value]:not([value=""])', count: 3
@@ -145,7 +152,7 @@ class CatalogTest < ActionDispatch::IntegrationTest
     end
     assert_select '[data-cover-auto-select-value="true"]', count: 2
 
-    get new_admin_collection_item_path(discs)
+    get new_my_collection_item_path(discs)
     assert_select 'label[for="item_format"]', text: "Release type"
     assert_select 'select[name="item[format]"]' do
       [ "Album", "EP", "Single", "Compilation", "Box Set", "Other CD" ].each do |type|
@@ -155,17 +162,17 @@ class CatalogTest < ActionDispatch::IntegrationTest
     end
     assert_select '[data-cover-auto-select-value="false"]', count: 2
 
-    post admin_collection_items_path(records), params: { item: { title: "Harbor Lights", format: "7″ Vinyl" } }
+    post my_collection_items_path(records), params: { item: { title: "Harbor Lights", format: "7″ Vinyl" } }
     assert_response :see_other
     [ [ "Northbound", "Album" ], [ "Southbound", "EP" ] ].each do |title, format|
-      post admin_collection_items_path(discs), params: { item: { title: title, format: format } }
+      post my_collection_items_path(discs), params: { item: { title: title, format: format } }
       assert_response :see_other
     end
 
     assert_no_difference("Item.count") do
-      post admin_collection_items_path(records), params: { item: { title: "CD in the record shelf", format: "Album" } }
+      post my_collection_items_path(records), params: { item: { title: "CD in the record shelf", format: "Album" } }
       assert_response :unprocessable_content
-      post admin_collection_items_path(discs), params: { item: { title: "Record in the CD shelf", format: "7″ Vinyl" } }
+      post my_collection_items_path(discs), params: { item: { title: "Record in the CD shelf", format: "7″ Vinyl" } }
       assert_response :unprocessable_content
     end
 
@@ -178,20 +185,20 @@ class CatalogTest < ActionDispatch::IntegrationTest
   end
 
   test "front and back covers use controlled WebP routes and follow collection visibility" do
-    collection = Collection.create!(name: "Listening Shelf", visibility: :private, preset: :vinyl)
+    collection = @admin.collections.create!(name: "Listening Shelf", visibility: :private, preset: :vinyl)
     sign_in
 
-    post admin_collection_items_path(collection), params: { item: {
+    post my_collection_items_path(collection), params: { item: {
       title: "Parallel Lines", cover: png_upload(700, 350, "front.png"), back_cover: png_upload(350, 700, "back.png")
     } }
     item = collection.items.sole
-    assert_redirected_to edit_admin_collection_item_path(collection, item)
+    assert_redirected_to edit_my_collection_item_path(collection, item)
     assert_equal "image/webp", item.cover.blob.content_type
     assert_equal "image/webp", item.back_cover.blob.content_type
 
     front = cover_asset_path(item, size: :thumb)
     back = cover_asset_path(item, size: :thumb, side: :back)
-    get edit_admin_collection_item_path(collection, item)
+    get edit_my_collection_item_path(collection, item)
     assert_response :success
     assert_select 'input[type="file"][name="item[cover]"]#item_cover'
     assert_select 'input[type="file"][name="item[back_cover]"]#item_back_cover'
@@ -237,12 +244,12 @@ class CatalogTest < ActionDispatch::IntegrationTest
   end
 
   test "rejects a mislabeled image without creating an item" do
-    collection = Collection.create!(name: "Listening Shelf", preset: :vinyl)
+    collection = @admin.collections.create!(name: "Listening Shelf", preset: :vinyl)
     sign_in
     mislabeled = Rack::Test::UploadedFile.new(StringIO.new("Plain text instead of an image"), "image/png", original_filename: "cover.png")
 
     assert_no_difference("Item.count") do
-      post admin_collection_items_path(collection), params: { item: { title: "Side A", back_cover: mislabeled } }
+      post my_collection_items_path(collection), params: { item: { title: "Side A", back_cover: mislabeled } }
     end
 
     assert_response :unprocessable_entity
@@ -253,7 +260,7 @@ class CatalogTest < ActionDispatch::IntegrationTest
 
   def sign_in
     post session_path, params: { email: @admin.email, password: PASSWORD }
-    assert_redirected_to admin_root_path
+    assert_redirected_to my_collections_path
   end
 
   def png_upload(width, height, filename)

@@ -1,0 +1,58 @@
+:root:is([data-theme="system"], [data-theme="dark"]) {
+  color-scheme: dark;
+  --ink: #eef0e6;
+  --muted: #b6c0b1;
+  --paper: #161b16;
+  --surface: #222922;
+  --line: #435043;
+  --warning: #ffd0c5;
+  --dark-accent-ink: #20241c;
+  --dark-control: #1b221b;
+  --dark-control-border: #74816f;
+  --dark-hover: #303b2f;
+  --dark-danger-surface: #432d2a;
+  --dark-danger-border: #9b635b;
+}
+
+:focus-visible { outline-color: var(--accent); }
+::selection { color: var(--dark-accent-ink); }
+.skip-link, .button.primary, .button.selected, .pill.published { color: var(--dark-accent-ink); }
+.brand-mark, .brand-mark::after { border-color: var(--dark-accent-ink); }
+
+.shelf-hero { background: #283224; color: var(--ink); }
+.collection-card:focus-within, .collection-card:hover { border-color: var(--dark-control-border); }
+.type-icon { background: #3a4638; }
+.collection-card-books .type-icon { background: #4c3c31; }
+.collection-card-vinyl .type-icon, .collection-card-compact_disc .type-icon {
+  background: var(--accent);
+  color: var(--dark-accent-ink);
+}
+
+.button { border-color: var(--dark-control-border); }
+.button:hover, .admin-item-link:hover { background: var(--dark-hover); }
+.button.primary, .button.selected { background: var(--accent); border-color: var(--accent); }
+.button.primary:hover, .button.selected:hover { background: var(--accent-deep); }
+.button.danger { border-color: var(--dark-danger-border); }
+.button.danger:hover { background: var(--dark-danger-surface); }
+
+.card-art, .mini-cover { background: #293228; }
+.cover-placeholder {
+  color: #c8dac1;
+  background: radial-gradient(circle, #293729 20%, #364936 20.5%, #364936 35%, #293729 35.5%);
+}
+.item-card:nth-child(3n + 2) .cover-placeholder {
+  color: #e3ceab;
+  background: radial-gradient(circle, #382f24 20%, #4e4030 20.5%, #4e4030 35%, #382f24 35.5%);
+}
+.item-card:nth-child(3n) .cover-placeholder {
+  color: #bed8df;
+  background: radial-gradient(circle, #26383c 20%, #344a50 20.5%, #344a50 35%, #26383c 35.5%);
+}
+
+.field input:not([type=checkbox]), .field select, .field textarea, .audio-form input[type=text] {
+  background: var(--dark-control);
+  border-color: var(--dark-control-border);
+}
+
+.flash { background: #2e3b27; border-color: #68794e; }
+.flash.alert, .form-errors { background: var(--dark-danger-surface); border-color: var(--dark-danger-border); }

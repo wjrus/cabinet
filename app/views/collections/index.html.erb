@@ -17,12 +17,10 @@
   <% else %>
     <div class="empty-state">
       <h2>No published collections yet</h2>
-      <% if current_admin %>
-        <p>Choose a collection in the admin workspace to make it available here.</p>
-        <%= link_to "Open admin", admin_root_path, class: "button primary" %>
+      <% if current_account %>
+        <%= link_to "Go to My collections", my_collections_path, class: "button" %>
       <% else %>
-        <p>Public collections will appear here once they’re published.</p>
-        <%= link_to "Sign in to manage collections", new_session_path, class: "button" %>
+        <%= link_to "Sign in to start a collection", new_session_path, class: "button" %>
       <% end %>
     </div>
   <% end %>

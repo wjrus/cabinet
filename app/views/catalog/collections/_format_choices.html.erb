@@ -9,12 +9,12 @@
 
     <div class="format-choice-list" data-format-choices-target="list">
       <% choices.each do |choice| %>
-        <%= render "admin/collections/format_choice_row", choice: choice %>
+        <%= render "catalog/collections/format_choice_row", choice: choice %>
       <% end %>
     </div>
 
     <template data-format-choices-target="rowTemplate">
-      <%= render "admin/collections/format_choice_row", choice: "" %>
+      <%= render "catalog/collections/format_choice_row", choice: "" %>
     </template>
     <%= button_tag "Add format", type: "button", class: "button", hidden: true,
           data: { format_choices_target: "addButton", action: "format-choices#add" } %>

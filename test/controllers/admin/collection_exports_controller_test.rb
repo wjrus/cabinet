@@ -6,29 +6,29 @@ class Admin::CollectionExportsControllerTest < ActionDispatch::IntegrationTest
 
   setup do
     @admin = CatalogAccount.create!(email: "export-admin@example.org", password: PASSWORD)
-    @collection = Collection.create!(name: "Synthetic collection", visibility: :public)
+    @collection = @admin.collections.create!(name: "Synthetic collection", visibility: :public)
   end
 
   test "export options and download require an admin for public and private collections" do
     get collection_path(@collection.slug)
     assert_select "a", text: "Export CSV", count: 0
-    get new_admin_collection_csv_export_path(@collection)
+    get new_my_collection_csv_export_path(@collection)
     assert_redirected_to new_session_path
-    get admin_collection_csv_export_path(@collection, format: :csv), params: { include_private_notes: "1" }
+    get my_collection_csv_export_path(@collection, format: :csv), params: { include_private_notes: "1" }
     assert_redirected_to new_session_path
 
     sign_in
     get collection_path(@collection.slug)
-    assert_select "a[href=?]", new_admin_collection_csv_export_path(@collection), text: "Export CSV"
-    get admin_collection_path(@collection)
-    assert_select "a[href=?]", new_admin_collection_csv_export_path(@collection), text: "Export CSV"
+    assert_select "a[href=?]", new_my_collection_csv_export_path(@collection), text: "Export CSV"
+    get my_collection_path(@collection)
+    assert_select "a[href=?]", new_my_collection_csv_export_path(@collection), text: "Export CSV"
 
     @collection.visibility_private!
-    get new_admin_collection_csv_export_path(@collection)
+    get new_my_collection_csv_export_path(@collection)
     assert_response :success
-    assert_select "form[action=?]", admin_collection_csv_export_path(@collection, format: :csv)
+    assert_select "form[action=?]", my_collection_csv_export_path(@collection, format: :csv)
     assert_select 'input[type="checkbox"][name="include_private_notes"]:not([checked])'
-    assert_select "a[href=?]", admin_collection_path(@collection), text: "Cancel"
+    assert_select "a[href=?]", my_collection_path(@collection), text: "Cancel"
   end
 
   test "keeps notes out by default and exports item metadata and active custom fields" do
@@ -43,10 +43,10 @@ class Admin::CollectionExportsControllerTest < ActionDispatch::IntegrationTest
     item = @collection.items.create!(title: "Synthetic sample", creator: "Sample artist", format: "CD", year: 2001,
       barcode: "000111222333", discogs_release_id: release_id, description: description, tracklist: "A1. Example",
       source_url: "https://example.org/release", field_values: values, private_notes: "Synthetic private notes", cover_art_mbid: art_id)
-    Collection.create!(name: "Another collection").items.create!(title: "Other collection item")
+    @admin.collections.create!(name: "Another collection").items.create!(title: "Other collection item")
 
     sign_in
-    get admin_collection_csv_export_path(@collection, format: :csv), params: { q: "does not filter exports" }
+    get my_collection_csv_export_path(@collection, format: :csv), params: { q: "does not filter exports" }
     assert_response :success
     assert_equal "text/csv", response.media_type
     assert_match(/attachment.*cabinet-synthetic-collection\.csv/, response.headers.fetch("Content-Disposition"))
@@ -69,7 +69,7 @@ class Admin::CollectionExportsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "CD", row["Format"]
     assert_equal "Special edition", row["Format (2)"]
 
-    get admin_collection_csv_export_path(@collection, format: :csv), params: { include_private_notes: "1" }
+    get my_collection_csv_export_path(@collection, format: :csv), params: { include_private_notes: "1" }
     assert_equal "Synthetic private notes", CSV.parse(response.body, headers: true).first["Private notes"]
   end
 
@@ -80,7 +80,7 @@ class Admin::CollectionExportsControllerTest < ActionDispatch::IntegrationTest
       tracklist: "A1. Text, =1+1", field_values: values, private_notes: "\n+1+1")
 
     sign_in
-    get admin_collection_csv_export_path(@collection, format: :csv), params: { include_private_notes: "1" }
+    get my_collection_csv_export_path(@collection, format: :csv), params: { include_private_notes: "1" }
     row = CSV.parse(response.body, headers: true).first
     assert_equal "[text] =1+1", row["Title"]
     assert_equal "[text] '+1+1", row["Creator"]
@@ -97,7 +97,7 @@ class Admin::CollectionExportsControllerTest < ActionDispatch::IntegrationTest
     @collection.items.insert_all!(records)
     sign_in
 
-    get admin_collection_csv_export_path(@collection, format: :csv)
+    get my_collection_csv_export_path(@collection, format: :csv)
     assert_response :success
     csv = CSV.parse(response.body, headers: true)
     assert_equal 275, csv.size
@@ -108,6 +108,6 @@ class Admin::CollectionExportsControllerTest < ActionDispatch::IntegrationTest
 
   def sign_in
     post session_path, params: { email: @admin.email, password: PASSWORD }
-    assert_redirected_to admin_root_path
+    assert_redirected_to my_collections_path
   end
 end

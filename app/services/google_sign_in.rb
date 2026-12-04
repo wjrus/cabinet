@@ -12,30 +12,35 @@ class GoogleSignIn
   end
 
   def self.authenticate(auth)
-    return unless configured? && auth&.provider == "google_oauth2"
+    return unless configured? && auth.is_a?(Hash) && auth["provider"] == "google_oauth2"
 
     claims = auth.dig("extra", "raw_info")
-    email = claims&.fetch("email", nil).to_s.strip.downcase
-    subject = auth.uid
-    return unless claims&.fetch("email_verified", nil) == true && claims["sub"] == subject
-    return unless subject.is_a?(String) && subject.bytesize.between?(1, 255) && subject.present?
-    return unless email.match?(URI::MailTo::EMAIL_REGEXP) && allowed_email?(email)
+    subject = auth["uid"]
+    return unless claims.is_a?(Hash) && claims["email_verified"] == true && claims["sub"] == subject
+    return unless subject.is_a?(String) && subject.match?(/\A[!-~]{1,255}\z/)
+    return unless claims["email"].is_a?(String)
+
+    email = claims["email"].strip.downcase
+    return unless email.length <= 254 && URI::MailTo::EMAIL_REGEXP.match?(email)
 
     # Workspace and Gmail addresses are managed by Google. A verified external
     # address does not establish that the Google account still owns that mailbox.
-    return unless email.end_with?("@gmail.com") || (claims["hd"].is_a?(String) && claims["hd"].present?)
+    managed_email = email.end_with?("@gmail.com") || (claims["hd"].is_a?(String) && claims["hd"].present?)
+    avatar_url = claims["picture"]
+    avatar_url = nil unless CatalogAccount.trusted_google_avatar_url?(avatar_url)
+    name = claims["name"]
+    display_name = name.gsub(/[[:cntrl:]]/, " ").squish.first(CatalogAccount::DISPLAY_NAME_LIMIT).presence if name.is_a?(String)
 
     CatalogAccount.transaction do
-      account = CatalogAccount.lock.find_by(google_subject: subject) || CatalogAccount.lock.find_by(email: email)
-      if account
-        next if account.google_subject && account.google_subject != subject
-
-        account.assign_attributes(email: email, google_subject: subject)
-        account.save! if account.changed?
-        account
-      else
-        CatalogAccount.create!(email: email, google_subject: subject, password: SecureRandom.urlsafe_base64(32))
+      account = CatalogAccount.lock.find_by(google_subject: subject)
+      if !account && managed_email && allowed_email?(email)
+        account = CatalogAccount.lock.find_by(email: email, google_subject: nil)
       end
+      account ||= CatalogAccount.new(password: SecureRandom.urlsafe_base64(32))
+      account.assign_attributes(email: email, google_subject: subject, google_managed_email: managed_email,
+        display_name: display_name, google_avatar_url: avatar_url)
+      account.save! if account.changed?
+      account
     end
   rescue ActiveRecord::RecordInvalid, ActiveRecord::RecordNotUnique
     nil

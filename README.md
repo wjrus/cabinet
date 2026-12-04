@@ -1,6 +1,6 @@
 # Cabinet
 
-Cabinet is a self-hosted web app for cataloging physical collections such as records, CDs, cassettes, and books. Collections can have different fields and can be published independently. The admin workspace handles cataloging. The public catalog provides search, format filters, sorting, and item pages.
+Cabinet is a self-hosted web app for cataloging physical collections such as records, CDs, cassettes, and books. Each account manages its own collections and can publish them individually. The public catalog provides search, format filters, sorting, and item pages.
 
 ## Local development
 
@@ -10,11 +10,11 @@ Install Ruby 3.4.13, PostgreSQL, and libvips. On macOS with Homebrew, the system
 bin/setup --skip-server
 ```
 
-For Google administrator sign-in, set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `CABINET_ADMIN_EMAILS` in the ignored local `.env`. List allowed Gmail or Google Workspace email addresses in `CABINET_ADMIN_EMAILS`, separated by commas. Register `http://localhost:3000/auth/google_oauth2/callback` as an authorized redirect URI on the Google OAuth web client. [Google OAuth documentation](https://developers.google.com/identity/protocols/oauth2/web-server)
+Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in the ignored local `.env` to let people create accounts with Google. Use the comma-separated `CABINET_ADMIN_EMAILS` setting to grant site administration to selected Gmail or Google Workspace accounts. Register `http://localhost:3000/auth/google_oauth2/callback` as an authorized redirect URI on the OAuth client. [Google OAuth documentation](https://developers.google.com/identity/protocols/oauth2/web-server)
 
 For password sign-in without Google configured, run `bin/rails catalog:admin EMAIL=alice@example.org` and enter a password when prompted.
 
-Start `bin/dev`, then sign in at [localhost:3000/admin](http://localhost:3000/admin). Create a Vinyl, Compact Disc, Books, or General collection. On a published collection, the signed-in owner can use **Add item** directly. The public page only lists collections you publish. Custom fields and descriptions are public when a collection is published. The separate **Private notes** field stays in admin.
+Start `bin/dev`, sign in, and open **My collections** to create a Vinyl, Compact Disc, Books, or General collection. Collections are private by default. On a published collection, the signed-in owner can use **Add item** directly. Custom fields and descriptions are public when a collection is published. **Private notes** are visible only to the owner. Open **Account** to choose the System, Light, or Dark theme.
 
 Use **Item fields** in a collection’s settings to build its custom schema. Books and General collections also support editable format choices. Custom fields support text, numbers, dates, and lists of choices. Rename or reorder fields as the collection evolves. Archive an unused field to hide it, and restore it later to recover its saved values.
 

@@ -1,4 +1,6 @@
 class CollectionsController < ApplicationController
+  before_action :no_store, if: :current_account
+
   def index
     @collections = Collection.visibility_public.order(:name, :id)
   end

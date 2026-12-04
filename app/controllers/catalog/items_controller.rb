@@ -1,4 +1,4 @@
-module Admin
+module Catalog
   class ItemsController < BaseController
     before_action :set_collection
     before_action :set_item, only: %i[edit update destroy]
@@ -21,13 +21,13 @@ module Admin
 
     def destroy
       @item.destroy!
-      redirect_to admin_collection_path(@collection), notice: "Item deleted.", status: :see_other
+      redirect_to my_collection_path(@collection), notice: "Item deleted.", status: :see_other
     end
 
     private
 
     def set_collection
-      @collection = Collection.find(params[:collection_id])
+      @collection = current_account.collections.find(params[:collection_id])
     end
 
     def set_item
@@ -53,7 +53,7 @@ module Admin
       end
       media_valid = update_cover(:cover, attributes) & update_cover(:back_cover, attributes)
       if media_valid && @item.save
-        redirect_to edit_admin_collection_item_path(@collection, @item), notice: notice, status: :see_other
+        redirect_to edit_my_collection_item_path(@collection, @item), notice: notice, status: :see_other
       else
         render view, formats: [ :html ], status: :unprocessable_content
       end

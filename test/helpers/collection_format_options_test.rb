@@ -27,7 +27,7 @@ class CollectionFormatOptionsTest < ActionView::TestCase
 
   test "format choices remain enabled inside a closed disclosure" do
     collection = Collection.new(format_choices: [ "Hardcover", "Paperback" ])
-    render partial: "admin/collections/format_choices", locals: { collection: collection }
+    render partial: "catalog/collections/format_choices", locals: { collection: collection }
 
     assert_select "details[open]", count: 0
     assert_select "details summary", text: "Format choices (2)"
@@ -39,7 +39,7 @@ class CollectionFormatOptionsTest < ActionView::TestCase
   test "format choices expand when invalid" do
     collection = Collection.new
     collection.errors.add(:format_choices, :invalid)
-    render partial: "admin/collections/format_choices", locals: { collection: collection }
+    render partial: "catalog/collections/format_choices", locals: { collection: collection }
 
     assert_select "details[open]", count: 1
   end

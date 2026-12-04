@@ -7,9 +7,9 @@
           <h3><%= audio_file.label %></h3>
           <p class="audio-file-details"><%= audio_file.file.filename %> · <%= number_to_human_size(audio_file.file.byte_size) %></p>
         </div>
-        <%= audio_tag admin_collection_item_audio_file_path(item.collection, item, audio_file), controls: true,
+        <%= audio_tag my_collection_item_audio_file_path(item.collection, item, audio_file), controls: true,
               preload: "none", aria: { label: audio_file.label } %>
-        <%= form_with model: [:admin, item.collection, item, audio_file], namespace: dom_id(audio_file), class: "audio-form" do |form| %>
+        <%= form_with model: [:my, item.collection, item, audio_file], namespace: dom_id(audio_file), class: "audio-form" do |form| %>
           <div>
             <%= form.label :label, "Player label" %>
             <%= form.text_field :label, maxlength: 160, required: true %>
@@ -21,14 +21,14 @@
           <%= form.submit "Save audio settings", class: "button" %>
         <% end %>
         <div class="audio-actions">
-          <%= link_to "Download original", download_admin_collection_item_audio_file_path(item.collection, item, audio_file), data: { turbo: false } %>
-          <%= button_to "Remove audio", admin_collection_item_audio_file_path(item.collection, item, audio_file),
+          <%= link_to "Download original", download_my_collection_item_audio_file_path(item.collection, item, audio_file), data: { turbo: false } %>
+          <%= button_to "Remove audio", my_collection_item_audio_file_path(item.collection, item, audio_file),
                 method: :delete, form: { data: { turbo_confirm: "Remove this audio file?" } }, class: "button" %>
         </div>
       </div>
     <% end %>
   </div>
-  <%= form_with scope: :audio_file, url: admin_collection_item_audio_files_path(item.collection, item),
+  <%= form_with scope: :audio_file, url: my_collection_item_audio_files_path(item.collection, item),
         multipart: true, class: "audio-form audio-upload" do |form| %>
     <h3>Upload audio</h3>
     <p id="audio-upload-help">MP3 or FLAC, up to 100 MiB. Uploads start private. Public playback shares the whole uploaded file. Upload a short clip for a preview.</p>

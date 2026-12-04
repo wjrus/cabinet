@@ -5,6 +5,9 @@
     <header class="detail-intro">
       <h1><%= @item.title %></h1>
       <% if @item.creator.present? %><p class="detail-creator"><%= @item.creator %></p><% end %>
+      <% if current_account&.id == @collection.owner_id %>
+        <%= link_to "Edit item", edit_my_collection_item_path(@collection, @item), class: "button" %>
+      <% end %>
     </header>
 
     <div class="sleeve-gallery">

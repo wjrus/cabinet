@@ -1,0 +1,39 @@
+<%= form_with model: [:my, collection], class: "editor-form form-panel" do |form| %>
+  <%= render "shared/errors", record: collection %>
+  <%= form.hidden_field :preset if collection.new_record? %>
+  <div class="form-grid">
+    <div class="field">
+      <%= form.label :name %>
+      <%= form.text_field :name, required: true, maxlength: 100 %>
+    </div>
+    <div class="field">
+      <%= form.label :slug, "URL name" %>
+      <%= form.text_field :slug, maxlength: 100, placeholder: "Generated from the name", aria: { describedby: "collection-slug-help" } %>
+      <p class="field-help" id="collection-slug-help"><%= collection.persisted? ? "Changing this changes existing public links." : "Used in the collection’s public link." %></p>
+    </div>
+  </div>
+  <div class="field">
+    <%= form.label :description %>
+    <%= form.text_area :description, rows: 3, maxlength: 2_000 %>
+  </div>
+  <div class="field">
+    <%= form.label :visibility %>
+    <%= form.select :visibility, [["Private", "private"], ["Public", "public"]], {}, aria: { describedby: "collection-visibility-help" } %>
+    <p class="field-help" id="collection-visibility-help">Only you can open a private collection. Anyone can browse a public collection. Private notes are visible only to you.</p>
+  </div>
+  <section class="form-section" aria-labelledby="collection-fields-heading">
+    <h2 id="collection-fields-heading">Item fields</h2>
+    <% if collection.vinyl? %>
+      <p class="field-help"><strong>Record sizes</strong> <%= collection.effective_format_choices.map { |format| format.delete_suffix(" Vinyl") }.to_sentence %></p>
+    <% elsif collection.compact_disc? %>
+      <p class="field-help"><strong>Release types</strong> <%= collection.effective_format_choices.to_sentence %></p>
+    <% else %>
+      <%= render "format_choices", collection: collection %>
+    <% end %>
+    <%= render "schema_fields", collection: collection %>
+  </section>
+  <div class="actions">
+    <%= form.submit collection.persisted? ? "Save settings" : "Create collection", class: "button primary" %>
+    <%= link_to "Cancel", collection.persisted? ? my_collection_path(collection) : my_collections_path, class: "button" %>
+  </div>
+<% end %>
