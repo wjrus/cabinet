@@ -13,11 +13,16 @@
     <div class="sleeve-gallery">
       <% if @item.cover.attached? %>
         <figure><%= image_tag cover_asset_path(@item, size: :detail), alt: "Front cover of #{@item.title}", decoding: "async" %></figure>
-      <% elsif (url = public_cover_art_url(@item)) %>
+      <% elsif (url = cover_art_url(@item, @collection)) %>
         <figure>
           <%= image_tag url, alt: "Front cover of #{@item.title}", decoding: "async", referrerpolicy: "no-referrer" %>
           <figcaption>Cover Art Archive</figcaption>
         </figure>
+      <% elsif (preview = discogs_cover_preview_data(@item, @collection)) %>
+        <%= tag.figure data: preview do %>
+          <div class="discogs-cover-preview"><%= cover_thumbnail(@item, collection: @collection, discogs_preview: true, alt: "Discogs cover of #{@item.title}") %></div>
+          <%= discogs_cover_attribution(@item) %>
+        <% end %>
       <% elsif !@item.back_cover.attached? %>
         <div class="detail-empty-image"><%= cover_thumbnail(@item) %></div>
       <% end %>

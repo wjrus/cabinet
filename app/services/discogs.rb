@@ -8,7 +8,8 @@ class Discogs
   class Busy < StandardError; end
   class Unavailable < StandardError; end
 
-  SEARCH_URL = "https://api.discogs.com/database/search"
+  API_URL = "https://api.discogs.com"
+  SEARCH_URL = "#{API_URL}/database/search"
   RELEASE_URL = "https://www.discogs.com/release"
   THUMBNAIL_HOST = "i.discogs.com"
   USER_AGENT = "CabinetCatalog/0.1"
@@ -54,7 +55,7 @@ class Discogs
     uri.query = URI.encode_www_form(fields.merge(type: "release", page: page, per_page: PAGE_SIZE))
 
     response = request_json(uri)
-    rows = response["results"]
+    rows = response&.fetch("results", nil)
     raise Unavailable unless rows.is_a?(Array)
 
     releases = rows.first(PAGE_SIZE).grep(Hash).filter_map do |row|
@@ -63,6 +64,30 @@ class Discogs
     pages = response["pagination"]["pages"] if response["pagination"].is_a?(Hash)
     next_page = page + 1 if pages.is_a?(Integer) && page < pages && page < MAX_PAGE
     { releases: releases, more: next_page.present?, next_page: next_page }
+  end
+
+  def release_thumbnail(release_id:)
+    id = release_id.to_s
+    raise InvalidQuery, "Choose a valid Discogs release ID." unless RELEASE_ID.match?(id)
+
+    response = request_json(URI("#{API_URL}/releases/#{id}"))
+    return unless response
+    raise Unavailable unless response["id"].to_s == id
+
+    images = response["images"]
+    return unless images.is_a?(Array)
+
+    first_thumbnail = nil
+    images.each do |image|
+      next unless image.is_a?(Hash)
+
+      url = thumbnail_url(image["uri150"])
+      next unless url
+      return url if image["type"] == "primary"
+
+      first_thumbnail ||= url
+    end
+    first_thumbnail
   end
 
   private
@@ -109,7 +134,10 @@ class Discogs
       raise NotConfigured unless token
 
       request = Net::HTTP::Get.new(uri, "Authorization" => "Discogs token=#{token}", "User-Agent" => USER_AGENT, "Accept" => MEDIA_TYPE)
-      response = JSON.parse(with_request_slot { fetch(request) })
+      body = with_request_slot { fetch(request) }
+      return if body.nil?
+
+      response = JSON.parse(body)
       raise Unavailable unless response.is_a?(Hash)
 
       response
@@ -148,6 +176,7 @@ class Discogs
       http.start do |client|
         client.request(request) do |response|
           raise Busy if response.is_a?(Net::HTTPTooManyRequests)
+          return if response.is_a?(Net::HTTPNotFound)
           raise Unavailable unless response.is_a?(Net::HTTPOK)
 
           response.read_body do |chunk|

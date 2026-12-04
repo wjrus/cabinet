@@ -32,7 +32,7 @@ Use **Item fields** in a collection’s settings to build its custom schema. Boo
 
 ## Import and export
 
-- Request a **Collection** CSV from Discogs, then choose **Import Discogs CSV** in a Vinyl or Compact Disc collection. The same file can be used for both collections. Each import picks out matching copies and keeps their Discogs release IDs. Re-importing adds only missing copies. [Discogs export instructions](https://support.discogs.com/hc/en-us/articles/360007331534-How-Does-The-Collection-Feature-Work)
+- Request a **Collection** CSV from Discogs, then choose **Import Discogs CSV** in a Vinyl or Compact Disc collection. The same file can be used for both collections. Each import picks out matching copies and keeps their Discogs release IDs. Re-importing adds only missing copies. When you’re signed in, Cabinet loads available Discogs cover previews as you browse your collection. [Discogs export instructions](https://support.discogs.com/hc/en-us/articles/360007331534-How-Does-The-Collection-Feature-Work)
 - Choose **Export CSV** to download a collection’s item data and active custom fields. Private notes are optional. The export contains catalog data and release references, while the deployment runbook covers database and media backups.
 
 ## Checks and deployment

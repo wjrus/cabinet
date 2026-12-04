@@ -12,6 +12,7 @@
       <%= form.file_field :discogs_csv, accept: ".csv,text/csv", required: true, aria: { describedby: "discogs-import-help" } %>
       <p class="field-help" id="discogs-import-help">Use a CSV up to <%= number_to_human_size(DiscogsCollectionImport::MAX_BYTES) %>. Cabinet adds missing <%= @collection.vinyl? ? "vinyl" : "CD" %> copies from the file.</p>
     </div>
+    <% if Discogs.configured? %><p class="field-help">When you’re signed in, available Discogs covers load as you browse the collection.</p><% end %>
     <% if @collection.visibility_public? %><p class="field-help">Imported items will appear in this public collection.</p><% end %>
     <div class="actions">
       <%= form.submit "Import collection", class: "button primary" %>

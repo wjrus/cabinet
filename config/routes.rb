@@ -22,6 +22,7 @@ Rails.application.routes.draw do
       resource :discogs_import, only: %i[new create]
       resource :csv_export, only: %i[new show], controller: "collection_exports"
       resources :items, except: %i[index show] do
+        resource :discogs_cover, only: :show
         resources :audio_files, only: %i[show create update destroy] do
           get :download, on: :member
         end

@@ -65,6 +65,10 @@ class Item < ApplicationRecord
     tracklist.lines.map(&:strip).reject(&:blank?)
   end
 
+  def discogs_cover_preview?
+    discogs_release_id.present? && cover_art_mbid.blank? && !cover.attached?
+  end
+
   def source_link
     url = URI.parse(source_url)
     url if url.is_a?(URI::HTTP) && url.host.present? && url.userinfo.nil?

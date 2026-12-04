@@ -22,18 +22,37 @@ module ApplicationHelper
     content_for :title, title
   end
 
-  def cover_thumbnail(item)
+  def cover_thumbnail(item, collection: nil, discogs_preview: false, alt: "")
     if item.cover.attached?
       image_tag cover_asset_path(item, size: :thumb), alt: "", loading: "lazy", decoding: "async"
-    elsif (url = public_cover_art_url(item))
+    elsif (url = cover_art_url(item, collection))
       image_tag url, alt: "", loading: "lazy", decoding: "async", referrerpolicy: "no-referrer"
     else
-      content_tag :span, item.title.first.to_s.upcase, class: "cover-placeholder", aria: { hidden: true }
+      placeholder = tag.span(item.title.first.to_s.upcase, class: "cover-placeholder", aria: { hidden: true },
+        data: ({ discogs_cover_target: "placeholder" } if discogs_preview))
+      return placeholder unless discogs_preview
+
+      safe_join([ placeholder, tag.img(alt: alt, hidden: true, decoding: "async", referrerpolicy: "no-referrer",
+        data: { discogs_cover_target: "image" }) ])
     end
   end
 
-  def public_cover_art_url(item)
-    CoverArtArchive.image_url(item.cover_art_mbid) if item.public_cover_art?
+  def cover_art_url(item, collection)
+    if item.public_cover_art? || (collection && current_account&.id == collection.owner_id)
+      CoverArtArchive.image_url(item.cover_art_mbid)
+    end
+  end
+
+  def discogs_cover_preview_data(item, collection)
+    return unless current_account&.id == collection.owner_id && collection.music? && item.discogs_cover_preview? && Discogs.configured?
+
+    { controller: "discogs-cover", action: "turbo:before-cache@document->discogs-cover#beforeCache",
+      discogs_cover_url_value: my_collection_item_discogs_cover_path(collection, item) }
+  end
+
+  def discogs_cover_attribution(item)
+    link_to "Data provided by Discogs", "https://www.discogs.com/release/#{item.discogs_release_id}",
+      class: "discogs-cover-attribution field-help", rel: "noopener noreferrer", hidden: true, data: { discogs_cover_target: "attribution" }
   end
 
   private

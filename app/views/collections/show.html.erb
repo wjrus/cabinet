@@ -22,9 +22,10 @@
   <% if @listing.items.any? %>
     <div class="item-grid">
       <% @listing.items.each do |item| %>
-        <article class="item-card">
+        <% preview = discogs_cover_preview_data(item, @collection) %>
+        <%= tag.article class: "item-card", data: preview do %>
           <%= link_to collection_item_path(@collection.slug, item), class: "card-art", tabindex: -1, aria: { hidden: true } do %>
-            <%= cover_thumbnail(item) %>
+            <%= cover_thumbnail(item, collection: @collection, discogs_preview: preview.present?) %>
           <% end %>
           <div class="item-card-body">
             <h2><%= link_to item.title, collection_item_path(@collection.slug, item) %></h2>
@@ -32,8 +33,9 @@
             <% if item.format.present? || item.year %>
               <p class="item-meta"><%= [item.format.presence, item.year].compact.join(" · ") %></p>
             <% end %>
+            <%= discogs_cover_attribution(item) if preview %>
           </div>
-        </article>
+        <% end %>
       <% end %>
     </div>
   <% else %>

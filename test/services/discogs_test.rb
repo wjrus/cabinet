@@ -17,7 +17,7 @@ class DiscogsTest < ActiveSupport::TestCase
     private
       def fetch(request)
         @request = request
-        JSON.generate(@response)
+        JSON.generate(@response) unless @response.nil?
       end
   end
 
@@ -78,6 +78,54 @@ class DiscogsTest < ActiveSupport::TestCase
 
     assert_equal urls.size, releases.size
     assert releases.none? { |row| row.key?(:thumbnail_url) }
+  end
+
+  test "fetches the exact release and prefers its validated primary thumbnail" do
+    primary = "https://i.discogs.com/primary.jpeg"
+    provider = provider_for({ "id" => 810_724, "images" => [
+      { "type" => "secondary", "uri150" => "https://i.discogs.com/secondary.jpeg" },
+      { "type" => "primary", "uri150" => primary, "uri" => "https://i.discogs.com/full-size.jpeg" }
+    ] })
+
+    assert_equal primary, provider.release_thumbnail(release_id: "810724")
+    assert_equal "GET", provider.request.method
+    assert_equal "https", provider.request.uri.scheme
+    assert_equal "api.discogs.com", provider.request.uri.host
+    assert_equal "/releases/810724", provider.request.uri.path
+    assert_nil provider.request.uri.query
+    assert_equal "Discogs token=synthetic-test-token", provider.request["Authorization"]
+  end
+
+  test "uses the first suitable release thumbnail when the primary image is unusable" do
+    secondary = "https://i.discogs.com/secondary.png"
+    provider = provider_for({ "id" => 810_724, "images" => [
+      "malformed", { "type" => "secondary", "uri150" => "https://example.org/unsafe.jpeg" },
+      { "type" => "primary", "uri150" => "https://i.discogs.com/placeholder.png", "uri" => "https://i.discogs.com/full-size.jpeg" },
+      { "type" => "secondary", "uri150" => secondary }, { "type" => "secondary", "uri150" => "https://i.discogs.com/tertiary.png" }
+    ] })
+
+    assert_equal secondary, provider.release_thumbnail(release_id: 810_724)
+  end
+
+  test "a missing release or thumbnail yields no preview" do
+    assert_nil provider_for(nil).release_thumbnail(release_id: "810724")
+    provider = provider_for({ "id" => 810_724, "images" => [ { "uri" => "https://i.discogs.com/full-size.jpeg" } ] }, "no-image")
+
+    assert_nil provider.release_thumbnail(release_id: "810724")
+  end
+
+  test "rejects invalid release IDs before requesting a thumbnail" do
+    provider = provider_for({})
+    [ nil, "0001", "+1", "0", "-1", " 1", "1\n", "1/2", "1?token=example", "9" * 21 ].each do |release_id|
+      assert_raises(Discogs::InvalidQuery) { provider.release_thumbnail(release_id: release_id) }
+    end
+    assert_nil provider.request
+  end
+
+  test "rejects a response for a different release" do
+    provider = provider_for({ "id" => 810_725, "images" => [ { "type" => "primary", "uri150" => "https://i.discogs.com/other.png" } ] })
+
+    assert_raises(Discogs::Unavailable) { provider.release_thumbnail(release_id: "810724") }
   end
 
   test "fetches a later page and retains every physical pressing on it" do
@@ -210,6 +258,7 @@ class DiscogsTest < ActiveSupport::TestCase
     assert_empty provider_for({ "results" => [] }).search(title: "River Glass").fetch(:releases)
     provider = provider_for({ "results" => [] })
     assert_raises(Discogs::Busy) { provider.search(title: "River Glass") }
+    assert_raises(Discogs::Busy) { provider.release_thumbnail(release_id: "810724") }
     assert_nil provider.request
   end
 
@@ -218,7 +267,7 @@ class DiscogsTest < ActiveSupport::TestCase
       { "id" => id, "type" => "release", "title" => "River Glass - Pressing #{id}", "format" => tags }
     end
 
-    def provider_for(response)
-      TestProvider.new(response, lock_path: File.join(@directory, "rate-limit"))
+    def provider_for(response, lock = "rate-limit")
+      TestProvider.new(response, lock_path: File.join(@directory, lock))
     end
 end

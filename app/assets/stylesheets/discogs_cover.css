@@ -1,0 +1,21 @@
+.discogs-cover-preview {
+  width: min(100%, 18rem);
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: .45rem;
+}
+
+.discogs-cover-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.discogs-cover-attribution {
+  color: var(--muted);
+  font-size: .875rem;
+}
+
+.admin-item-list .discogs-cover-attribution {
+  margin: 0 .8rem .55rem;
+}
