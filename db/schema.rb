@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_01_200000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_03_140000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -94,8 +94,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_01_200000) do
     t.jsonb "field_values", default: {}, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "discogs_release_id", limit: 20
+    t.string "cover_art_mbid", limit: 36
+    t.boolean "public_cover_art", default: false, null: false
     t.index ["collection_id", "format"], name: "index_items_on_collection_id_and_format"
     t.index ["collection_id", "title", "id"], name: "index_items_on_collection_id_and_title_and_id"
+    t.check_constraint "NOT public_cover_art OR cover_art_mbid IS NOT NULL", name: "items_public_cover_art_requires_mbid"
+    t.check_constraint "cover_art_mbid::text ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'::text", name: "items_valid_cover_art_mbid"
+    t.check_constraint "discogs_release_id::text ~ '^[1-9][0-9]*$'::text", name: "items_valid_discogs_release_id"
     t.check_constraint "jsonb_typeof(field_values) = 'object'::text", name: "items_valid_field_values"
     t.check_constraint "year >= 1 AND year <= 9999", name: "items_valid_year"
   end

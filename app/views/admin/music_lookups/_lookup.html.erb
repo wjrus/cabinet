@@ -1,14 +1,23 @@
 <section class="music-lookup" aria-labelledby="music-lookup-heading">
   <h2 id="music-lookup-heading">Find a release</h2>
-  <% if MusicBrainz.configured? %>
-    <p>Search MusicBrainz using cover text or the title, artist, catalog number, and barcode fields.</p>
+  <% discogs = Discogs.configured? %>
+  <% musicbrainz = MusicBrainz.configured? %>
+  <% if discogs || musicbrainz %>
+    <p>Enter the artist and title, catalog number, or barcode, then choose the pressing you own.</p>
     <div class="actions">
-      <button type="button" class="button button-secondary" hidden
-              data-music-lookup-target="coverButton" data-action="music-lookup#searchCover"
-              <% if local_assigns[:item]&.persisted? && item.cover.attached? %>data-cover-item-id="<%= item.id %>"<% end %>>Search from cover photo</button>
-      <button type="button" class="button button-secondary" hidden data-music-lookup-target="searchButton" data-action="music-lookup#search">Search item fields</button>
+      <% if discogs %>
+        <button type="button" class="button button-secondary" hidden data-music-lookup-target="searchButton"
+                data-action="music-lookup#search" data-music-lookup-provider-param="discogs">Search Discogs</button>
+      <% end %>
+      <% if musicbrainz %>
+        <button type="button" class="button button-secondary" hidden data-music-lookup-target="searchButton"
+                data-action="music-lookup#search">Search MusicBrainz</button>
+        <button type="button" class="button button-secondary" hidden
+                data-music-lookup-target="coverButton" data-action="music-lookup#searchCover"
+                <% if local_assigns[:item]&.persisted? && item.cover.attached? %>data-cover-item-id="<%= item.id %>"<% end %>>Search from cover photo</button>
+      <% end %>
     </div>
-    <p class="field-help">Cabinet reads the cover locally and sends the text to MusicBrainz. A listed format narrows the results. A barcode takes priority over other item fields.</p>
+    <% if musicbrainz %><p class="field-help">Cabinet reads cover text locally before sending it to MusicBrainz.</p><% end %>
     <p class="lookup-status" role="status" data-music-lookup-target="status"></p>
     <label class="lookup-options" hidden data-music-lookup-target="options">
       <input type="checkbox" data-music-lookup-target="overwrite">
@@ -17,7 +26,12 @@
     <button type="button" class="button button-secondary" hidden data-music-lookup-target="tracklistButton"
             data-action="music-lookup#loadTracklist">Load tracklist</button>
     <ul class="lookup-results" hidden data-music-lookup-target="results" aria-label="Matching releases"></ul>
+    <% if discogs %>
+      <button type="button" class="button button-secondary" hidden data-music-lookup-target="moreButton"
+              data-action="music-lookup#moreDiscogs">More pressings</button>
+      <p class="field-help">This application uses Discogs’ API but is not affiliated with, sponsored or endorsed by Discogs. ‘Discogs’ is a trademark of Zink Media, LLC.</p>
+    <% end %>
   <% else %>
-    <p>MusicBrainz lookup can be enabled by setting a contact for this installation.</p>
+    <p>Release lookup requires a Discogs personal access token or a MusicBrainz contact.</p>
   <% end %>
 </section>

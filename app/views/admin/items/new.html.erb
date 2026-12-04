@@ -1,7 +1,9 @@
 <% use_title "Add item" %>
 <div class="shell editor-page">
   <header class="page-intro">
-    <nav aria-label="Breadcrumb" class="breadcrumbs"><%= link_to "Catalog", admin_root_path %><%= link_to @collection.name, admin_collection_path(@collection) %></nav>
+    <nav aria-label="Breadcrumb" class="breadcrumbs">
+      <%= link_to @collection.name, @collection.visibility_public? ? collection_path(@collection.slug) : admin_collection_path(@collection) %>
+    </nav>
     <h1>Add item</h1>
   </header>
   <%= render "form", item: @item, collection: @collection %>

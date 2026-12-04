@@ -1,6 +1,7 @@
 class Item < ApplicationRecord
   CUSTOM_FIELD_NUMBER = /\A[+-]?(?:\d+(?:\.\d+)?|\.\d+)\z/
   CUSTOM_FIELD_DATE = /\A(?!0000)\d{4}-\d{2}-\d{2}\z/
+  DISCOGS_RELEASE_ID_MAX_LENGTH = 20
 
   belongs_to :collection, counter_cache: true, inverse_of: :items
 
@@ -14,6 +15,8 @@ class Item < ApplicationRecord
 
   normalizes :title, :creator, :format, :source_url, with: ->(text) { text.strip }
   normalizes :barcode, with: ->(text) { text.gsub(/[[:space:]-]+/, "") }
+  normalizes :discogs_release_id, with: ->(text) { text.strip.presence }
+  normalizes :cover_art_mbid, with: ->(text) { text.strip.downcase.presence }
 
   validates :title, presence: true, length: { maximum: 240 }
   validates :creator, :format, length: { maximum: 160 }
@@ -21,6 +24,10 @@ class Item < ApplicationRecord
   validates :barcode, format: { with: /\A[[:alnum:]]{1,40}\z/ }, allow_blank: true
   validates :description, :private_notes, :tracklist, length: { maximum: 10_000 }
   validates :source_url, length: { maximum: 500 }
+  validates :discogs_release_id, length: { maximum: DISCOGS_RELEASE_ID_MAX_LENGTH },
+    format: { with: /\A[1-9][0-9]*\z/, message: "must be a positive number using digits only" }, allow_nil: true
+  validates :cover_art_mbid, format: { with: MusicBrainz::RELEASE_ID, message: "must be a MusicBrainz release UUID" }, allow_nil: true
+  validates :cover_art_mbid, presence: true, if: :public_cover_art?
   validate :validate_source_url
   validate :validate_field_values
 
@@ -61,6 +68,10 @@ class Item < ApplicationRecord
     url if url.is_a?(URI::HTTP) && url.host.present? && url.userinfo.nil?
   rescue URI::InvalidURIError
     nil
+  end
+
+  def discogs_release_url
+    "https://www.discogs.com/release/#{discogs_release_id}" if discogs_release_id.present?
   end
 
   private

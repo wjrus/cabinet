@@ -1,16 +1,12 @@
-<% lookup_data = collection.music? ? { controller: "music-lookup", music_lookup_url_value: admin_music_lookup_path } : {} %>
+<% lookup_data = collection.music? ? {
+  controller: "music-lookup", music_lookup_url_value: admin_music_lookup_path,
+  music_lookup_new_item_value: item.new_record?, music_lookup_collection_id_value: collection.id.to_s,
+  action: "change->music-lookup#updateCoverArtPreview"
+} : {} %>
 <% format_picker = collection.music? || collection.effective_format_choices.any? %>
+<% collection_destination = collection.visibility_public? ? collection_path(collection.slug) : admin_collection_path(collection) %>
 <%= form_with model: [:admin, collection, item], class: "editor-form", data: lookup_data do |form| %>
   <%= render "shared/errors", record: item %>
-  <% if format_picker %>
-    <div class="form-panel">
-      <%= render "music_format", form: form, item: item %>
-    </div>
-  <% end %>
-  <% if collection.music? %>
-    <%= render "photos", form: form, item: item, collection: collection %>
-    <%= render "admin/music_lookups/lookup", item: item %>
-  <% end %>
   <section class="form-panel form-section" aria-labelledby="item-details-heading">
     <h2 id="item-details-heading">Item details</h2>
     <div class="form-grid">
@@ -22,7 +18,9 @@
         <%= form.label :creator, collection.music? ? "Artist" : collection.books? ? "Author" : "Creator" %>
         <%= form.text_field :creator, maxlength: 160 %>
       </div>
-      <% unless format_picker %>
+      <% if format_picker %>
+        <%= render "music_format", form: form, item: item %>
+      <% else %>
         <div class="field">
           <%= form.label :format %>
           <%= form.text_field :format, maxlength: 160 %>
@@ -37,10 +35,29 @@
         <%= form.text_field :barcode, maxlength: 60, inputmode: "numeric" %>
         <%= render "admin/music_lookups/scanner" %>
       </div>
+    </div>
+  </section>
+
+  <% if collection.music? %>
+    <%= render "admin/music_lookups/lookup", item: item %>
+    <%= render "photos", form: form, item: item, collection: collection %>
+    <%= render "cover_art", form: form, item: item %>
+  <% end %>
+
+  <div class="form-panel form-section">
+    <div class="form-grid">
       <div class="field">
         <%= form.label :source_url, "Source URL" %>
         <%= form.url_field :source_url, maxlength: 500, placeholder: "https://" %>
       </div>
+      <% if collection.music? %>
+        <div class="field">
+          <%= form.label :discogs_release_id, "Discogs release ID" %>
+          <%= form.text_field :discogs_release_id, inputmode: "numeric", maxlength: Item::DISCOGS_RELEASE_ID_MAX_LENGTH,
+                aria: { describedby: "discogs-release-id-help" } %>
+          <p class="field-help" id="discogs-release-id-help">Use the number after <code>/release/</code> in the Discogs link.</p>
+        </div>
+      <% end %>
       <%= render "custom_fields", item: item, collection: collection %>
     </div>
     <div class="field">
@@ -58,12 +75,12 @@
       <%= form.label :private_notes %>
       <%= form.text_area :private_notes, rows: 3, maxlength: 10_000 %>
     </div>
-  </section>
+  </div>
 
   <%= render "photos", form: form, item: item, collection: collection unless collection.music? %>
 
   <div class="actions">
     <%= form.submit item.persisted? ? "Save changes" : "Add item", class: "button primary" %>
-    <%= link_to "Back to collection", admin_collection_path(collection), class: "button" %>
+    <%= link_to "Back to collection", collection_destination, class: "button" %>
   </div>
 <% end %>

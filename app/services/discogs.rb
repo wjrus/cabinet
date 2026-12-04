@@ -1,0 +1,198 @@
+require "json"
+require "net/http"
+require "uri"
+
+class Discogs
+  class InvalidQuery < StandardError; end
+  class NotConfigured < StandardError; end
+  class Busy < StandardError; end
+  class Unavailable < StandardError; end
+
+  SEARCH_URL = "https://api.discogs.com/database/search"
+  RELEASE_URL = "https://www.discogs.com/release"
+  USER_AGENT = "CabinetCatalog/0.1"
+  MEDIA_TYPE = "application/vnd.discogs.v2.plaintext+json"
+  RELEASE_ID = /\A[1-9][0-9]{0,19}\z/
+  PAGE_SIZE = 25
+  MAX_PAGE = 50
+  RESPONSE_LIMIT = 256.kilobytes
+  MINIMUM_INTERVAL = 1.05
+  FORMAT_FILTERS = {
+    "78 RPM Shellac" => "Shellac", "CD" => "CD", "CD-R" => "CDr", "SACD" => "SACD", "MiniDisc" => "Minidisc",
+    "Cassette" => "Cassette", "8-track" => "8-Track Cartridge", "Reel-to-reel" => "Reel-To-Reel"
+  }.freeze
+  VINYL_SIZES = { "7″ Vinyl" => '7"', "10″ Vinyl" => '10"', "12″ Vinyl" => '12"' }.freeze
+  PHYSICAL_FORMATS = (
+    FORMAT_FILTERS.values + [
+      "Vinyl", "Acetate", "Flexi-disc", "Lathe Cut", "Cylinder", "DAT", "DCC", "DVD", "DVDr",
+      "Laserdisc", "HD DVD", "Blu-ray", "Blu-ray-R", "VHS", "Betamax"
+    ]
+  ).map(&:downcase).freeze
+
+  def self.configured?
+    access_token.present?
+  end
+
+  def self.access_token
+    token = ENV["DISCOGS_TOKEN"].to_s.strip
+    return if token == "your_discogs_token_here"
+
+    token if token.match?(/\A[A-Za-z0-9_-]{1,256}\z/)
+  end
+
+  def initialize(lock_path: Rails.root.join("tmp/discogs-rate-limit"))
+    @lock_path = lock_path
+  end
+
+  def search(title: nil, creator: nil, catalog_number: nil, barcode: nil, format: nil, page: 1)
+    page = search_page(page)
+    fields = search_fields(title:, creator:, catalog_number:, barcode:)
+    provider_format = format_filter(format)
+    fields[:format] = provider_format if provider_format
+    uri = URI(SEARCH_URL)
+    uri.query = URI.encode_www_form(fields.merge(type: "release", page: page, per_page: PAGE_SIZE))
+
+    response = request_json(uri)
+    rows = response["results"]
+    raise Unavailable unless rows.is_a?(Array)
+
+    releases = rows.first(PAGE_SIZE).grep(Hash).filter_map do |row|
+      release_result(row, provider_format, VINYL_SIZES[format])
+    end
+    pages = response["pagination"]["pages"] if response["pagination"].is_a?(Hash)
+    next_page = page + 1 if pages.is_a?(Integer) && page < pages && page < MAX_PAGE
+    { releases: releases, more: next_page.present?, next_page: next_page }
+  end
+
+  private
+    def search_page(page)
+      number = case page
+      when Integer then page
+      when /\A[1-9][0-9]?\z/ then page.to_i
+      end
+      raise InvalidQuery, "Choose a Discogs results page from 1 to #{MAX_PAGE}." unless number&.between?(1, MAX_PAGE)
+
+      number
+    end
+
+    def search_fields(title:, creator:, catalog_number:, barcode:)
+      if barcode.present?
+        digits = barcode.to_s.gsub(/[[:space:]-]+/, "")
+        raise InvalidQuery, "Enter a barcode with 5 to 18 digits." unless digits.match?(/\A[0-9]{5,18}\z/)
+
+        return { barcode: digits }
+      end
+
+      fields = { release_title: title, artist: creator, catno: catalog_number }.transform_values { |value| value.to_s.squish }.compact_blank
+      raise InvalidQuery, "Enter a title, artist, catalog number, or barcode to search." if fields.empty?
+      raise InvalidQuery, "Enter no more than 200 characters in each lookup field." if fields.values.any? { |value| value.length > 200 }
+
+      fields
+    end
+
+    def format_filter(format)
+      return if format.blank?
+      return "Vinyl" if MusicFormat.vinyl_sleeve?(format)
+
+      FORMAT_FILTERS.fetch(format) { raise InvalidQuery, "Choose a listed physical format or search all formats." }
+    end
+
+    def request_json(uri)
+      token = self.class.access_token
+      raise NotConfigured unless token
+
+      request = Net::HTTP::Get.new(uri, "Authorization" => "Discogs token=#{token}", "User-Agent" => USER_AGENT, "Accept" => MEDIA_TYPE)
+      response = JSON.parse(with_request_slot { fetch(request) })
+      raise Unavailable unless response.is_a?(Hash)
+
+      response
+    rescue JSON::ParserError, IOError, SocketError, SystemCallError, Timeout::Error,
+           Net::ProtocolError, OpenSSL::SSL::SSLError
+      raise Unavailable
+    end
+
+    def with_request_slot
+      # Puma processes share this timestamp and advisory lock within the app container.
+      File.open(@lock_path, File::RDWR | File::CREAT, 0o600) do |lock|
+        raise Busy unless lock.flock(File::LOCK_EX | File::LOCK_NB)
+
+        now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+        elapsed = now - lock.read.to_f
+        raise Busy if elapsed >= 0 && elapsed < MINIMUM_INTERVAL
+
+        lock.rewind
+        lock.truncate(0)
+        lock.write(now.to_s)
+        lock.flush
+        yield
+      end
+    end
+
+    def fetch(request)
+      uri = request.uri
+      http = Net::HTTP.new(uri.host, uri.port, nil)
+      http.use_ssl = true
+      http.open_timeout = 2
+      http.read_timeout = 3
+      http.write_timeout = 2
+      http.max_retries = 0
+
+      body = +""
+      http.start do |client|
+        client.request(request) do |response|
+          raise Busy if response.is_a?(Net::HTTPTooManyRequests)
+          raise Unavailable unless response.is_a?(Net::HTTPOK)
+
+          response.read_body do |chunk|
+            raise Unavailable if body.bytesize + chunk.bytesize > RESPONSE_LIMIT
+
+            body << chunk
+          end
+        end
+      end
+      body
+    end
+
+    def release_result(row, selected_format, selected_size)
+      id = row["id"].to_s
+      heading = string(row["title"])
+      return unless row["type"] == "release" && RELEASE_ID.match?(id) && heading
+
+      tags = strings(row["format"])
+      media = tags.select { |tag| PHYSICAL_FORMATS.include?(tag.downcase) }
+      return if media.empty? || (selected_format && media.none? { |medium| medium.casecmp?(selected_format) })
+
+      sizes = tags & VINYL_SIZES.values
+      return if selected_size && sizes.any? && !sizes.include?(selected_size)
+
+      artist, separator, title = heading.partition(" - ")
+      year = row["year"].to_s[/\A[1-9][0-9]{3}\z/]
+      {
+        id: id,
+        title: title.strip.presence || heading,
+        creator: (artist.strip.presence if separator.present?),
+        year: year,
+        date: year,
+        country: string(row["country"]),
+        format: media.map { |medium| display_format(medium, sizes) }.uniq.join(" + "),
+        disambiguation: (tags - media - sizes).join(", ").presence,
+        label: strings(row["label"]).join(", ").presence,
+        catalog_number: string(row["catno"]),
+        source_url: "#{RELEASE_URL}/#{id}"
+      }.compact
+    end
+
+    def display_format(medium, sizes)
+      return "#{sizes.first} Vinyl" if medium.casecmp?("Vinyl") && sizes.one?
+
+      { "cdr" => "CD-R", "minidisc" => "MiniDisc", "reel-to-reel" => "Reel-to-reel" }.fetch(medium.downcase, medium)
+    end
+
+    def strings(values)
+      values.is_a?(Array) ? values.filter_map { |value| string(value) }.uniq : []
+    end
+
+    def string(value)
+      value.strip.presence if value.is_a?(String)
+    end
+end

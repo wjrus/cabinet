@@ -31,6 +31,8 @@ Choose a dedicated HTTPS hostname and an available loopback port. From the appli
 
 Set `APP_HOST` to the actual hostname without a scheme or port. To enable MusicBrainz lookup, add `MUSICBRAINZ_CONTACT` with an operator email address or public project URL. MusicBrainz receives this value in the request's User-Agent. Keep `.env` in a private, backed-up location and preserve `SECRET_KEY_BASE` across releases. The PostgreSQL passwords in `.env` initialize a fresh volume. Rotating either password on an existing volume requires updating the corresponding database role and then recreating the affected services with the new settings.
 
+To enable Discogs release lookup, create a personal access token and set `DISCOGS_TOKEN` in the server’s private `.env`. Cabinet sends the token only from the server. [Discogs Developer Settings](https://www.discogs.com/settings/developers)
+
 ### Administrator sign-in
 
 To use Google sign-in, set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `CABINET_ADMIN_EMAILS` in the server's `.env`. Enter the Gmail or Google Workspace email addresses allowed to administer Cabinet as a comma-separated list. Register `https://catalog.example.org/auth/google_oauth2/callback` as an authorized redirect URI on the Google OAuth web client, replacing the example hostname with `APP_HOST`. The URI must match exactly. [Google OAuth documentation](https://developers.google.com/identity/protocols/oauth2/web-server)

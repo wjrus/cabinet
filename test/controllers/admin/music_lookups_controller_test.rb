@@ -20,6 +20,25 @@ class Admin::MusicLookupsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "no-store", response.headers["Cache-Control"]
   end
 
+  test "Discogs has its own configuration and leaves MusicBrainz release IDs separate" do
+    token = ENV["DISCOGS_TOKEN"]
+    ENV["DISCOGS_TOKEN"] = "your_discogs_token_here"
+    sign_in_for_cover
+
+    post admin_music_lookup_path, params: { music_lookup: { provider: "discogs", creator: "Sample Artist", title: "Sample Release" } }, as: :json
+
+    assert_response :service_unavailable
+    assert_match(/Discogs.*personal access token/, response.parsed_body["error"])
+    assert_equal "no-store", response.headers["Cache-Control"]
+
+    post admin_music_lookup_path, params: { music_lookup: { artwork_discogs_id: "../art" } }, as: :json
+
+    assert_response :success
+    assert_equal({ "cover_art_mbid" => nil, "cover_art_url" => nil }, response.parsed_body)
+  ensure
+    ENV["DISCOGS_TOKEN"] = token
+  end
+
   test "rejects an unreadable multipart cover instead of treating it as a text search" do
     contact = ENV["MUSICBRAINZ_CONTACT"]
     sign_in_for_cover

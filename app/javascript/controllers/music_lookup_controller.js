@@ -14,16 +14,18 @@ const fields = {
 const formatField = "item[format]"
 const customFormatField = "item[custom_format]"
 const customFormatValue = "__custom__"
+const discogsReleaseField = "item[discogs_release_id]"
 
 export default class extends Controller {
-  static targets = ["searchButton", "coverButton", "status", "options", "overwrite", "results", "tracklistButton"]
-  static values = { url: String }
+  static targets = ["searchButton", "coverButton", "status", "options", "overwrite", "results", "tracklistButton",
+    "moreButton", "coverArtMbid", "coverArtPreview", "coverArtSettings", "coverArtLookup", "coverArtPublication", "publicCoverArt"]
+  static values = { url: String, newItem: Boolean, collectionId: String }
 
   connect() {
     this.form = this.element.closest("form") ?? this.element.querySelector("form")
-    if (this.hasSearchButtonTarget && this.form) {
-      this.searchButtonTarget.hidden = false
-      this.coverButtonTarget.hidden = false
+    if (this.form) {
+      for (const button of this.searchButtonTargets) button.hidden = false
+      if (this.hasCoverButtonTarget) this.coverButtonTarget.hidden = false
     }
   }
 
@@ -31,7 +33,7 @@ export default class extends Controller {
     this.request?.abort()
   }
 
-  search() {
+  search(event) {
     if (this.request) return
 
     const query = {}
@@ -48,7 +50,14 @@ export default class extends Controller {
 
     const format = this.lookupFormat()
     if (format) query.format = format
-    return this.lookup(query, this.searchButtonTarget, "Searching MusicBrainz…", payload => this.showResults(payload))
+    const discogs = event.params.provider === "discogs"
+    if (discogs) {
+      query.provider = "discogs"
+      query.collection_id = this.collectionIdValue
+    }
+    this.searchTerms = query
+    const name = discogs ? "Discogs" : "MusicBrainz"
+    return this.lookup(query, event.currentTarget, `Searching ${name}…`, payload => this.showResults(payload))
   }
 
   searchCover() {
@@ -69,8 +78,15 @@ export default class extends Controller {
     const format = this.lookupFormat()
     if (format) body.append("music_lookup[format]", format)
     return this.lookup(body, this.coverButtonTarget, "Reading cover text and searching MusicBrainz…", payload => {
-      this.showResults(payload, "No releases matched the cover text. Try a closer photo or search by title or artist.")
+      this.showResults(payload, { emptyMessage: "No releases matched the cover text. Try a closer photo or search by title or artist." })
     })
+  }
+
+  moreDiscogs(event) {
+    if (this.request || !this.nextDiscogsPage) return
+
+    const query = { ...this.searchTerms, page: this.nextDiscogsPage }
+    return this.lookup(query, event.currentTarget, "Loading more Discogs pressings…", payload => this.showResults(payload, { append: true }))
   }
 
   clearResults() {
@@ -79,6 +95,10 @@ export default class extends Controller {
     this.optionsTarget.hidden = true
     this.tracklistButtonTarget.hidden = true
     this.selectedRelease = null
+    this.searchTerms = {}
+    this.seenReleases = new Set()
+    this.nextDiscogsPage = null
+    if (this.hasMoreButtonTarget) this.moreButtonTarget.hidden = true
     this.overwriteTarget.checked = false
   }
 
@@ -138,11 +158,11 @@ export default class extends Controller {
       if (response.ok) {
         onSuccess(payload)
       } else {
-        this.statusTarget.textContent = payload.error ?? "MusicBrainz lookup is unavailable."
+        this.statusTarget.textContent = payload.error ?? "Release lookup is unavailable."
       }
     } catch {
       if (!request.signal.aborted) {
-        this.statusTarget.textContent = "MusicBrainz lookup is unavailable. You can enter the details manually."
+        this.statusTarget.textContent = "Release lookup is unavailable. You can enter the details manually."
       }
     } finally {
       if (this.request === request) {
@@ -152,21 +172,37 @@ export default class extends Controller {
     }
   }
 
-  showResults({ releases, more }, emptyMessage = "No releases found. Try a different search or enter the details manually.") {
-    if (releases.length === 0) {
+  showResults({ releases, more, next_page: nextPage, provider = "musicbrainz" }, {
+    append = false, emptyMessage = "No releases found. Try a different search or enter the details manually."
+  } = {}) {
+    this.nextDiscogsPage = provider === "discogs" ? nextPage : null
+    if (this.hasMoreButtonTarget) this.moreButtonTarget.hidden = !this.nextDiscogsPage
+
+    const rows = []
+    for (const release of releases) {
+      if (this.seenReleases.has(release.id)) continue
+
+      this.seenReleases.add(release.id)
+      rows.push(this.releaseRow(release, provider))
+    }
+    if (append) this.resultsTarget.append(...rows)
+    else this.resultsTarget.replaceChildren(...rows)
+
+    const count = this.resultsTarget.children.length
+    if (count === 0) {
+      if (this.nextDiscogsPage) emptyMessage = "No physical releases on this page. Select More pressings to keep looking."
       this.statusTarget.textContent = emptyMessage
       return
     }
 
-    this.resultsTarget.replaceChildren(...releases.map(release => this.releaseRow(release)))
     this.resultsTarget.hidden = false
     this.optionsTarget.hidden = false
-    this.statusTarget.textContent = more
-      ? `Showing ${releases.length} matching releases. Refine the search to see others.`
-      : `${releases.length} matching ${releases.length === 1 ? "release" : "releases"}.`
+    const found = `${count} matching ${count === 1 ? "release" : "releases"}.`
+    const next = this.nextDiscogsPage ? "More pressings are available." : "Refine the search to see others."
+    this.statusTarget.textContent = more ? `${found} ${next}` : found
   }
 
-  releaseRow(release) {
+  releaseRow(release, provider) {
     const row = document.createElement("li")
     const details = document.createElement("div")
     const title = document.createElement("a")
@@ -179,38 +215,123 @@ export default class extends Controller {
     const description = document.createElement("p")
     description.textContent = [
       release.creator, release.format, release.date, release.country,
-      release.label, release.catalog_number, release.barcode, release.disambiguation
+      release.label, release.catalog_number, release.barcode, release.disambiguation,
+      provider === "discogs" ? `Discogs #${release.id}` : null,
+      release.copies > 0 ? `${release.copies} ${release.copies === 1 ? "copy" : "copies"} in this collection` : null
     ].filter(Boolean).join(" · ")
     details.append(description)
+
+    if (provider === "discogs") {
+      const attribution = document.createElement("p")
+      const link = title.cloneNode(false)
+      link.textContent = "Data provided by Discogs"
+      attribution.className = "field-help"
+      attribution.append(link)
+      details.append(attribution)
+    }
 
     const apply = document.createElement("button")
     apply.type = "button"
     apply.className = "button button-secondary"
-    apply.textContent = "Use release"
-    apply.setAttribute("aria-label", `Use ${release.title}${description.textContent ? `, ${description.textContent}` : ""}`)
-    apply.addEventListener("click", () => this.applyRelease(release))
+    apply.textContent = provider === "discogs" ? "Use this pressing" : "Use release"
+    if (this.newItemValue && release.copies > 0) apply.textContent = "Add another copy"
+    apply.setAttribute("aria-label", `${apply.textContent}: ${release.title}${description.textContent ? `, ${description.textContent}` : ""}`)
+    apply.addEventListener("click", () => this.applyRelease(release, provider, apply))
     row.append(details, apply)
     return row
   }
 
-  applyRelease(release) {
+  applyRelease(release, provider, button) {
+    if (this.request) return
+
+    const discogsId = this.form.elements.namedItem(discogsReleaseField)
+    if (this.hasCoverArtMbidTarget && this.coverArtMbidTarget.value) {
+      const currentId = provider === "discogs" ? discogsId?.value : this.coverArtMbidTarget.value
+      if (currentId !== release.id) this.setCoverArt(null, null)
+    }
+
     let changed = this.applyFormat(release.format)
     for (const [key, name] of Object.entries(fields)) {
+      if (key === "source_url" && provider === "discogs") continue
+
       const value = release[key]
       const input = this.form.elements.namedItem(name)
       if (!value || !input || input.disabled || input.readOnly || input.value === value) continue
-      if (input.value.trim() && !this.overwriteTarget.checked) continue
+      const searchedText = this.newItemValue && ["title", "creator"].includes(key) && input.value.trim() === this.searchTerms[key]
+      if (input.value.trim() && !searchedText && !this.overwriteTarget.checked) continue
       if (input.maxLength >= 0 && value.length > input.maxLength) continue
 
       this.fillField(input, value)
       changed = true
     }
-    this.selectedRelease = release.id
-    this.tracklistButtonTarget.hidden = !this.form.elements.namedItem("item[tracklist]")
+    if (provider === "discogs") {
+      if (discogsId && discogsId.value !== release.id) {
+        this.fillField(discogsId, release.id)
+        changed = true
+      }
+    }
+    this.selectedRelease = provider === "musicbrainz" ? release.id : null
+    this.tracklistButtonTarget.hidden = !this.selectedRelease || !this.form.elements.namedItem("item[tracklist]")
     this.overwriteTarget.checked = false
-    this.statusTarget.textContent = changed
+    const message = changed
       ? "Release details added. Review the item and save when ready."
       : "The matching fields are already filled in."
+    this.statusTarget.textContent = message
+    if (this.hasCoverArtSettingsTarget && !this.hasUploadedFront()) {
+      return this.lookupCoverArt(provider, release.id, button, message)
+    }
+  }
+
+  findSavedCover(event) {
+    if (this.request || this.hasUploadedFront()) return
+
+    const id = this.form.elements.namedItem(discogsReleaseField)?.value.trim()
+    if (id) return this.lookupCoverArt("discogs", id, event.currentTarget, "")
+  }
+
+  removeOnlineCover() {
+    if (!this.request) this.setCoverArt(null, null)
+  }
+
+  lookupCoverArt(provider, id, button, message) {
+    return this.lookup({ [`artwork_${provider}_id`]: id }, button, "Checking for cover art…", payload => {
+      this.setCoverArt(payload.cover_art_mbid, payload.cover_art_url)
+      const status = payload.cover_art_mbid ? "Online cover found." : "No online cover was found for this pressing."
+      this.statusTarget.textContent = [message, status].filter(Boolean).join(" ")
+    })
+  }
+
+  hasUploadedFront() {
+    const photos = this.form.elements.namedItem("item[cover]")?.files
+    const removing = this.form.querySelector('input[name="item[remove_cover]"]:checked')
+    return Boolean(photos?.length || (this.coverArtSettingsTarget.dataset.localFront === "true" && !removing))
+  }
+
+  setCoverArt(mbid, url) {
+    const input = this.coverArtMbidTarget
+    const value = mbid ?? ""
+    if (input.value !== value && this.hasPublicCoverArtTarget) this.publicCoverArtTarget.checked = false
+    this.fillField(input, value)
+    this.coverArtSettingsTarget.dataset.coverArtUrl = url ?? ""
+    this.updateCoverArtPreview()
+  }
+
+  updateCoverArtPreview(event) {
+    if (!this.hasCoverArtSettingsTarget) return
+    if (event?.target.name === discogsReleaseField && this.coverArtMbidTarget.value) this.setCoverArt(null, null)
+
+    const mbid = this.coverArtMbidTarget.value
+    const id = this.form.elements.namedItem(discogsReleaseField)?.value.trim()
+    const uploaded = this.hasUploadedFront()
+    const canFind = !uploaded && this.coverArtSettingsTarget.dataset.canMatchDiscogs === "true" && /^[1-9][0-9]{0,19}$/.test(id ?? "")
+    this.coverArtSettingsTarget.hidden = !mbid && !canFind
+    this.coverArtLookupTarget.hidden = Boolean(mbid) || !canFind
+    this.coverArtPublicationTarget.hidden = !mbid
+    const image = this.coverArtPreviewTarget
+    const url = this.coverArtSettingsTarget.dataset.coverArtUrl
+    image.hidden = !url || uploaded
+    if (image.hidden) image.removeAttribute("src")
+    else if (image.getAttribute("src") !== url) image.setAttribute("src", url)
   }
 
   applyFormat(value) {
@@ -224,7 +345,7 @@ export default class extends Controller {
     const name = value.trim().toLowerCase()
     const option = Array.from(select.options).find(option => {
       const aliases = JSON.parse(option.dataset.musicbrainzFormats ?? "[]")
-      return aliases.some(alias => alias.toLowerCase() === name)
+      return option.value.toLowerCase() === name || aliases.some(alias => alias.toLowerCase() === name)
     })
     if (option) {
       if (select.value === option.value) return false

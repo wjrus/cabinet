@@ -1,0 +1,23 @@
+<% url = CoverArtArchive.image_url(item.cover_art_mbid) if item.cover_art_mbid.present? %>
+<% local_front = item.cover.attached? %>
+<% preview_url = url unless local_front %>
+<% can_find = MusicBrainz.configured? && item.discogs_release_id.present? && !local_front && !url %>
+<%= form.hidden_field :cover_art_mbid, data: { music_lookup_target: "coverArtMbid" } %>
+<section class="form-panel form-section" aria-labelledby="cover-art-heading" <%= "hidden" unless url || can_find %>
+         data-music-lookup-target="coverArtSettings" data-local-front="<%= local_front %>" data-cover-art-url="<%= url %>"
+         data-can-match-discogs="<%= MusicBrainz.configured? %>">
+  <h2 id="cover-art-heading">Cover Art Archive</h2>
+  <div class="actions" <%= "hidden" unless can_find %> data-music-lookup-target="coverArtLookup">
+    <button type="button" class="button button-secondary" data-action="music-lookup#findSavedCover">Find online cover</button>
+  </div>
+  <%= tag.img src: preview_url, hidden: preview_url.blank?, class: "cover-input-current", alt: "Front cover from the Cover Art Archive",
+        referrerpolicy: "no-referrer", data: { music_lookup_target: "coverArtPreview" } %>
+  <div class="field" <%= "hidden" unless url %> data-music-lookup-target="coverArtPublication">
+    <label class="check-line">
+      <%= form.check_box :public_cover_art, data: { music_lookup_target: "publicCoverArt" }, aria: { describedby: "public-cover-art-help" } %>
+      Show archive artwork on public pages
+    </label>
+    <p class="field-help" id="public-cover-art-help">Cabinet uses this artwork when there is no front cover photo. Copyright stays with the rights holders.</p>
+    <div class="actions"><button type="button" class="button button-secondary" data-action="music-lookup#removeOnlineCover">Remove online cover</button></div>
+  </div>
+</section>

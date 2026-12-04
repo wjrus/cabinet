@@ -78,6 +78,24 @@ class MusicBrainz
     end.join("\n\n")
   end
 
+  def release_id_for_discogs(discogs_id:)
+    return unless Discogs::RELEASE_ID.match?(discogs_id.to_s)
+
+    release_url = "#{Discogs::RELEASE_URL}/#{discogs_id}"
+    uri = URI("#{BASE_URL}/ws/2/url")
+    uri.query = URI.encode_www_form(resource: release_url, inc: "release-rels", fmt: "json")
+    response = request_json(uri)
+    return unless response["resource"] == release_url
+
+    ids = objects(response["relations"]).filter_map do |relation|
+      next unless relation["type"] == "discogs" && relation["ended"] == false && relation["release"].is_a?(Hash)
+
+      id = relation["release"]["id"]
+      id.downcase if id.is_a?(String) && RELEASE_ID.match?(id)
+    end.uniq
+    ids.first if ids.one?
+  end
+
   private
     def search_releases(query, format_choice)
       physical_formats = MusicFormat::MUSICBRAINZ_BY_CHOICE.values.flatten | OTHER_PHYSICAL_FORMATS

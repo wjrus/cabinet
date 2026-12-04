@@ -142,8 +142,41 @@ class MusicBrainzTest < ActiveSupport::TestCase
     assert_nil duplicate.uri
   end
 
+  test "matches Discogs by its canonical release URL and one live release relationship" do
+    url = "https://www.discogs.com/release/9876543210"
+    relation = discogs_relation(RELEASE_ID.upcase)
+    provider = provider_for("resource" => url, "relations" => [
+      relation, relation.merge("ended" => true), relation.merge("type" => "purchase for download")
+    ])
+
+    assert_equal RELEASE_ID, provider.release_id_for_discogs(discogs_id: "9876543210")
+    assert_equal "https", provider.uri.scheme
+    assert_equal "musicbrainz.org", provider.uri.host
+    assert_equal "/ws/2/url", provider.uri.path
+    assert_equal({ "resource" => url, "inc" => "release-rels", "fmt" => "json" }, URI.decode_www_form(provider.uri.query).to_h)
+  end
+
+  test "rejects unrelated, ambiguous, missing or invalid Discogs references" do
+    url = "https://www.discogs.com/release/9876543210"
+    relation = discogs_relation(RELEASE_ID)
+    unrelated = provider_for({ "resource" => "#{url}1", "relations" => [ relation ] }, "unrelated")
+    ambiguous = provider_for({ "resource" => url, "relations" => [ relation, discogs_relation("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa") ] }, "ambiguous")
+    missing = provider_for({ "resource" => url, "relations" => [ relation.merge("ended" => true) ] }, "missing")
+    invalid = provider_for({}, "invalid")
+
+    assert_nil unrelated.release_id_for_discogs(discogs_id: "9876543210")
+    assert_nil ambiguous.release_id_for_discogs(discogs_id: "9876543210")
+    assert_nil missing.release_id_for_discogs(discogs_id: "9876543210")
+    assert_nil invalid.release_id_for_discogs(discogs_id: url)
+    assert_nil invalid.uri
+  end
+
   private
     def provider_for(response, lock = "rate-limit")
       TestProvider.new(response, lock_path: File.join(@directory, lock))
+    end
+
+    def discogs_relation(id)
+      { "type" => "discogs", "ended" => false, "release" => { "id" => id } }
     end
 end
