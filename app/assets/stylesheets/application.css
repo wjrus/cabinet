@@ -63,6 +63,7 @@ img { display: block; max-width: 100%; }
 .page-intro.collection-intro { padding-top: clamp(1rem, 2vw, 1.5rem); }
 .collection-intro .breadcrumbs { margin-bottom: .38rem; }
 .collection-intro h1 { font-size: clamp(1.95rem, 3.5vw, 2.75rem); line-height: 1.12; letter-spacing: -.035em; }
+.collection-title-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem 1rem; }
 .collection-intro > .collection-details, .collection-intro .long-text { margin-top: .35rem; }
 .shelf-hero + .content-section, .content-section.collection-results { padding-top: clamp(1rem, 2vw, 1.5rem); }
 .long-text { white-space: pre-line; overflow-wrap: anywhere; }

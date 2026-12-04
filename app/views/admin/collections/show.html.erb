@@ -12,6 +12,8 @@
     </div>
     <div class="actions">
       <%= link_to "Settings", edit_admin_collection_path(@collection), class: "button" %>
+      <% if @collection.music? %><%= link_to "Import Discogs CSV", new_admin_collection_discogs_import_path(@collection), class: "button" %><% end %>
+      <%= link_to "Export CSV", new_admin_collection_csv_export_path(@collection), class: "button" %>
       <%= link_to "Add item", new_admin_collection_item_path(@collection), class: "button primary" %>
     </div>
   </header>

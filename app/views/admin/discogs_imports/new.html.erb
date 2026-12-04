@@ -1,0 +1,21 @@
+<% use_title "Import Discogs CSV" %>
+<div class="shell editor-page">
+  <header class="page-intro">
+    <nav aria-label="Breadcrumb" class="breadcrumbs"><%= link_to @collection.name, collection_destination %></nav>
+    <h1>Import Discogs CSV</h1>
+  </header>
+
+  <%= form_with url: admin_collection_discogs_import_path(@collection), multipart: true, class: "editor-form form-panel" do |form| %>
+    <p>On the <%= link_to "Discogs export page", "https://www.discogs.com/users/export", rel: "noopener noreferrer" %>, choose <strong>Collection</strong>, request a data export, and download the CSV when it is ready.</p>
+    <div class="field">
+      <%= form.label :discogs_csv, "Discogs collection file" %>
+      <%= form.file_field :discogs_csv, accept: ".csv,text/csv", required: true, aria: { describedby: "discogs-import-help" } %>
+      <p class="field-help" id="discogs-import-help">Use a CSV up to <%= number_to_human_size(DiscogsCollectionImport::MAX_BYTES) %>. The import adds missing copies and leaves existing items unchanged.</p>
+    </div>
+    <% if @collection.visibility_public? %><p class="field-help">Imported items will appear in this public collection.</p><% end %>
+    <div class="actions">
+      <%= form.submit "Import collection", class: "button primary" %>
+      <%= link_to "Cancel", collection_destination, class: "button" %>
+    </div>
+  <% end %>
+</div>

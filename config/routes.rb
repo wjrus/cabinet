@@ -15,6 +15,8 @@ Rails.application.routes.draw do
     root "collections#index"
     resource :music_lookup, only: :create
     resources :collections, except: :index do
+      resource :discogs_import, only: %i[new create]
+      resource :csv_export, only: %i[new show], controller: "collection_exports"
       resources :items, except: %i[index show] do
         resources :audio_files, only: %i[show create update destroy] do
           get :download, on: :member

@@ -14,7 +14,7 @@ For Google administrator sign-in, set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`
 
 For password sign-in without Google configured, run `bin/rails catalog:admin EMAIL=alice@example.org` and enter a password when prompted.
 
-Start `bin/dev`, then sign in at [localhost:3000/admin](http://localhost:3000/admin). Create a collection with the Music, Books, or General preset, then add items. The public page only lists collections you publish. Custom fields and descriptions are public when a collection is published. The separate **Private notes** field stays in admin.
+Start `bin/dev`, then sign in at [localhost:3000/admin](http://localhost:3000/admin). Create a collection with the Music, Books, or General preset. On a published collection, the signed-in owner can use **Add item** directly. The public page only lists collections you publish. Custom fields and descriptions are public when a collection is published. The separate **Private notes** field stays in admin.
 
 Use **Item fields** in a collection’s settings to edit its format choices and build its custom schema. Custom fields support text, numbers, dates, and lists of choices. Rename or reorder fields as the collection evolves. Archive an unused field to hide it, and restore it later to recover its saved values.
 
@@ -29,6 +29,11 @@ Use **Item fields** in a collection’s settings to edit its format choices and 
 - If you have no front photo, Cabinet looks for a front cover in the Cover Art Archive for the exact MusicBrainz release. A Discogs selection can use this fallback when MusicBrainz links to that pressing. Online art can be shown publicly per item when you have permission to display it. Uploaded front photos take priority. [Cover Art Archive](https://coverartarchive.org/)
 - Choose **Search from cover photo** to look up a photographed sleeve. Cabinet reads printed text on its own server using Tesseract with English training data. MusicBrainz receives the extracted search terms. Results depend on readable lettering, and you choose which pressing to use. [Tesseract documentation](https://tesseract-ocr.github.io/tessdoc/Installation.html)
 - Save an item before uploading an MP3 or FLAC file. Each upload can be up to 100 MiB, and starts private. In the audio settings, choose **Play on public item page** to publish that file on a public collection. The player streams the uploaded file and supports seeking. Upload a clip if you intend to share just a preview, and publish only audio you have permission to share.
+
+## Import and export
+
+- Request a **Collection** CSV from Discogs, then choose **Import Discogs CSV** in your Cabinet Music collection. Cabinet keeps the Discogs release ID for each physical copy and skips digital releases. Re-importing adds only missing copies. [Discogs export instructions](https://support.discogs.com/hc/en-us/articles/360007331534-How-Does-The-Collection-Feature-Work)
+- Choose **Export CSV** to download a collection’s item data and active custom fields. Private notes are optional. The export contains catalog data and release references, while the deployment runbook covers database and media backups.
 
 ## Checks and deployment
 

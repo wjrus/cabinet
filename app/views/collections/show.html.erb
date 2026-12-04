@@ -1,7 +1,16 @@
 <% use_title @collection.name %>
 <header class="page-intro collection-intro shell">
   <nav aria-label="Breadcrumb" class="breadcrumbs"><%= link_to "Collections", root_path %></nav>
-  <h1><%= @collection.name %></h1>
+  <div class="collection-title-row">
+    <h1><%= @collection.name %></h1>
+    <% if current_admin %>
+      <div class="actions">
+        <% if @collection.music? %><%= link_to "Import Discogs CSV", new_admin_collection_discogs_import_path(@collection), class: "button" %><% end %>
+        <%= link_to "Export CSV", new_admin_collection_csv_export_path(@collection), class: "button" %>
+        <%= link_to "Add item", new_admin_collection_item_path(@collection), class: "button primary" %>
+      </div>
+    <% end %>
+  </div>
   <p class="collection-details"><%= preset_label(@collection) %> · <%= pluralize(@collection.items_count, "item") %></p>
   <% if @collection.description.present? %><p class="long-text"><%= @collection.description %></p><% end %>
 </header>
