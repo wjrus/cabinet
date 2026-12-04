@@ -17,9 +17,24 @@
 </header>
 <section class="shell content-section collection-results" aria-label="Collection items">
   <% if @collection.items_count.positive? %>
-    <%= render "shared/item_filters", collection: @collection, listing: @listing, destination: collection_path(@collection.slug) %>
+    <div class="collection-browse-toolbar">
+      <%= render "shared/item_filters", collection: @collection, listing: @listing, destination: collection_path(@collection.slug) %>
+      <nav class="collection-view-switch" aria-label="Collection view">
+        <% %w[grid list].each do |view| %>
+          <% selected = @listing.view == view %>
+          <%= link_to view.humanize, collection_path(@collection.slug, @listing.params_for(view: view)),
+            class: ["button", ("selected" if selected)], aria: { current: ("page" if selected) } %>
+        <% end %>
+      </nav>
+    </div>
   <% end %>
-  <% if @listing.items.any? %>
+  <% if @listing.items.empty? %>
+    <div class="empty-state collection-empty-state">
+      <p><%= @collection.items_count.zero? ? "No items in this collection yet" : "No items match these filters" %></p>
+    </div>
+  <% elsif @listing.list? %>
+    <%= render "item_list", collection: @collection, items: @listing.items %>
+  <% else %>
     <div class="item-grid">
       <% @listing.items.each do |item| %>
         <% preview = discogs_cover_preview_data(item, @collection) %>
@@ -37,10 +52,6 @@
           </div>
         <% end %>
       <% end %>
-    </div>
-  <% else %>
-    <div class="empty-state collection-empty-state">
-      <p><%= @collection.items_count.zero? ? "No items in this collection yet" : "No items match these filters" %></p>
     </div>
   <% end %>
   <%= render "shared/pagination", listing: @listing, destination: collection_path(@collection.slug) %>

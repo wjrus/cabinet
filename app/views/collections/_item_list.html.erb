@@ -1,0 +1,22 @@
+<ul class="collection-item-list" role="list">
+  <% items.each do |item| %>
+    <% preview = discogs_cover_preview_data(item, collection) %>
+    <% item_path = collection_item_path(collection.slug, item, view: "list") %>
+    <%= tag.li class: "collection-item-row", data: preview do %>
+      <%= link_to item_path, class: "mini-cover collection-item-thumbnail", tabindex: -1, aria: { hidden: true } do %>
+        <%= cover_thumbnail(item, collection: collection, discogs_preview: preview.present?) %>
+      <% end %>
+      <div class="collection-item-info">
+        <h2><%= link_to item.title, item_path %></h2>
+        <% if item.creator.present? %><p class="item-creator"><%= item.creator %></p><% end %>
+        <%= discogs_cover_attribution(item) if preview %>
+      </div>
+      <% if item.format.present? || item.year %>
+        <p class="collection-item-meta">
+          <% if item.format.present? %><span><%= item.format %></span><% end %>
+          <% if item.year %><span><%= item.year %></span><% end %>
+        </p>
+      <% end %>
+    <% end %>
+  <% end %>
+</ul>

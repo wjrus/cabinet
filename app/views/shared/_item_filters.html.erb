@@ -1,4 +1,5 @@
 <%= form_with url: destination, method: :get, class: "item-filters" do |form| %>
+  <%= form.hidden_field :view, value: listing.view if listing.list? %>
   <div class="field search-field">
     <%= form.label :q, "Search" %>
     <%= form.search_field :q, value: listing.query, maxlength: 160, placeholder: "Title, creator, barcode…" %>

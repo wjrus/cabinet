@@ -1,6 +1,9 @@
 <% use_title @item.title %>
 <div class="shell detail-page">
-  <nav aria-label="Breadcrumb" class="breadcrumbs"><%= link_to "Collections", root_path %><%= link_to @collection.name, collection_path(@collection.slug) %></nav>
+  <nav aria-label="Breadcrumb" class="breadcrumbs">
+    <%= link_to "Collections", root_path %>
+    <%= link_to @collection.name, collection_path(@collection.slug, view: ("list" if params[:view] == "list")) %>
+  </nav>
   <div class="detail-columns">
     <header class="detail-intro">
       <h1><%= @item.title %></h1>
