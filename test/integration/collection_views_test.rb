@@ -138,11 +138,14 @@ class CollectionViewsTest < ActionDispatch::IntegrationTest
   private
 
   def assert_current_view(label)
-    assert_select 'nav[aria-label="Collection view"] a[aria-current="page"]', text: label, count: 1
+    assert_select 'nav.segmented-control[aria-label="Collection view"] a[aria-current="page"][aria-label=?]', label, count: 1 do
+      assert_select 'svg[aria-hidden="true"]', count: 1
+    end
+    assert_empty view_link(label).text.strip
   end
 
   def view_link(label)
-    css_select('nav[aria-label="Collection view"] a').find { |link| link.text.strip == label }
+    css_select('nav[aria-label="Collection view"] a').find { |link| link["aria-label"] == label }
   end
 
   def link_query(link)

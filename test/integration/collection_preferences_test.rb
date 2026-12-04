@@ -22,6 +22,11 @@ class CollectionPreferencesTest < ActionDispatch::IntegrationTest
     sign_in(@owner)
     get collection_path(@collection.slug)
     assert_select ".collection-item-list"
+    assert_select 'nav.segmented-control[aria-label="Collection view"]' do
+      assert_select 'form[action=?][method="post"]', collection_preference_path, count: 2
+      assert_select 'button[aria-label="List"][aria-pressed="true"] svg[aria-hidden="true"]'
+      assert_select 'button[aria-label="Grid"][aria-pressed="false"] svg[aria-hidden="true"]'
+    end
     assert_page_sizes %w[25 50 100], selected: "100"
 
     patch collection_preference_path, params: { collection_id: @collection.id, view: "grid" }

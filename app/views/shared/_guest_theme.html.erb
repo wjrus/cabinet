@@ -1,0 +1,9 @@
+<%= form_with url: theme_preference_path, method: :patch, class: "guest-theme-switch", data: { turbo: false } do %>
+  <div class="segmented-control" role="group" aria-label="Theme">
+    <% CatalogAccount::THEMES.each do |choice| %>
+      <% selected = theme == choice %>
+      <%= button_tag choice.humanize, type: "submit", name: "theme", value: choice,
+            class: ["button", ("selected" if selected)], aria: { pressed: selected } %>
+    <% end %>
+  </div>
+<% end %>

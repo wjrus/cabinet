@@ -20,16 +20,18 @@
     <div class="collection-browse-toolbar">
       <%= render "shared/item_filters", collection: @collection, listing: @listing, destination: collection_path(@collection.slug) %>
       <div class="collection-browse-controls">
-        <nav class="collection-view-switch" aria-label="Collection view">
+        <nav class="segmented-control collection-view-switch" aria-label="Collection view">
           <% ItemListing::PAGE_SIZES.each_key do |view| %>
             <% selected = @listing.view == view %>
             <% classes = ["button", ("selected" if selected)] %>
-            <% current = { current: ("page" if selected) } %>
+            <% label = view.humanize %>
+            <% current = { label: label, current: ("page" if selected) } %>
+            <% icon = render "view_icon", view: view %>
             <% if current_account %>
-              <%= button_to view.humanize, collection_preference_path, method: :patch, class: classes, aria: current.merge(pressed: selected),
+              <%= button_to icon, collection_preference_path, method: :patch, class: classes, title: label, aria: current.merge(pressed: selected),
                 params: @listing.filter_params.merge(collection_id: @collection.id, page: @listing.page, view: view) %>
             <% else %>
-              <%= link_to view.humanize, collection_path(@collection.slug, @listing.params_for(view: view)), class: classes, aria: current %>
+              <%= link_to icon, collection_path(@collection.slug, @listing.params_for(view: view)), class: classes, title: label, aria: current %>
             <% end %>
           <% end %>
         </nav>

@@ -160,8 +160,12 @@
   text-underline-offset: .15em;
 }
 
+.guest-theme-switch {
+  margin-inline-start: .3rem;
+}
+
 @media (max-width: 32rem) {
-  .site-header-signed-in .site-header-inner {
+  .site-header .site-header-inner {
     flex-direction: column;
     align-items: start;
     justify-content: center;
@@ -170,9 +174,10 @@
   }
 
   .site-header .site-nav { gap: .12rem; }
-  .site-header-signed-in .site-nav { width: 100%; }
+  .site-header .site-nav { width: 100%; }
 
   .site-nav-link { padding-inline: .5rem; }
   .account-menu { margin-inline-start: auto; }
+  .guest-theme-switch { margin-inline-start: auto; }
   .site-nav-account-label { display: none; }
 }

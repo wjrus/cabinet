@@ -2,6 +2,7 @@ Rails.application.routes.draw do
   root "collections#index"
   resource :session, only: %i[new create destroy]
   resource :account, only: %i[show update]
+  resource :theme_preference, only: :update
   resource :collection_preference, only: :update
   get "auth/google_oauth2/callback" => "sessions#google", as: :google_oauth_callback
   get "auth/failure" => "sessions#google_failure"

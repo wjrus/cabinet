@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <% account = current_account %>
-<% theme = account&.theme || "system" %>
+<% theme = current_theme %>
 <html lang="en" data-theme="<%= theme %>">
   <head>
     <title><%= safe_join([content_for(:title), "Cabinet"].compact, " · ") %></title>
@@ -24,7 +24,7 @@
   </head>
   <body>
     <a class="skip-link" href="#main">Skip to content</a>
-    <header class="site-header<%= " site-header-signed-in" if account %>">
+    <header class="site-header">
       <div class="shell site-header-inner">
         <%= link_to root_path, class: "wordmark" do %>
           <span class="brand-mark" aria-hidden="true"></span>Cabinet
@@ -42,6 +42,7 @@
             <%= render "shared/account_menu", account: account, theme: theme %>
           <% else %>
             <%= link_to "Sign in", new_session_path, class: "nav-button", aria: { current: ("page" if current_page?(new_session_path)) } %>
+            <%= render "shared/guest_theme", theme: theme %>
           <% end %>
         </nav>
       </div>

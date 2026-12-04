@@ -103,6 +103,11 @@ img { display: block; max-width: 100%; }
 .button.primary:hover, .button.selected:hover { background: var(--accent-deep); }
 .button.danger { border-color: #d4aba5; color: var(--warning); }
 .button.danger:hover { background: #f6e9e5; }
+.segmented-control { display: inline-flex; flex: none; gap: .125rem; padding: .125rem; border: 1px solid var(--line); border-radius: .45rem; background: var(--paper); }
+.segmented-control .button { min-height: 2.35rem; padding: .3rem .55rem; border: 1px solid transparent; border-radius: .3rem; }
+.segmented-control .button:not(.selected) { background: transparent; }
+.segmented-control .button:not(.selected):hover { background: var(--surface); }
+.segmented-control .button:focus-visible { outline-color: currentColor; outline-offset: -3px; }
 .item-filters { display: grid; grid-template-columns: minmax(10rem, 1fr) repeat(2, minmax(7rem, .25fr)) auto; align-items: end; gap: .65rem; margin-bottom: 1.25rem; }
 .item-filters .search-field { grid-column: 1; }
 .item-filters input[type=submit] { margin-bottom: 0; }
@@ -111,9 +116,8 @@ img { display: block; max-width: 100%; }
 .collection-results .item-filters .search-field { flex: 1 1 14rem; }
 .collection-browse-toolbar { display: flex; align-items: end; flex-wrap: wrap; gap: .65rem 1rem; margin-bottom: 1rem; }
 .collection-browse-toolbar .item-filters { flex: 1 1 34rem; min-width: 0; margin-bottom: 0; }
-.collection-view-switch { display: flex; flex-wrap: wrap; gap: .35rem; margin-inline-start: auto; }
-.collection-view-switch .button { padding-inline: .75rem; }
-.collection-view-switch [aria-current="page"] { text-decoration: underline; text-underline-offset: .16em; }
+.collection-view-switch { margin-inline-start: auto; }
+.collection-view-switch .button { min-inline-size: 2.5rem; }
 .collection-browse-controls { display: flex; flex-wrap: wrap; align-items: end; gap: .65rem 1rem; margin-inline-start: auto; }
 .collection-page-sizes { display: flex; align-items: end; gap: .35rem; }
 .collection-page-sizes .field { inline-size: 5rem; }
@@ -262,6 +266,10 @@ img { display: block; max-width: 100%; }
   .site-header nav { gap: .45rem; font-size: .9rem; }
   .nav-button { padding-inline: .48rem; }
   .actions .button { min-width: 0; }
+}
+
+@media (forced-colors: active) {
+  .segmented-control .button.selected { border-color: Highlight; }
 }
 
 .collection-sources {

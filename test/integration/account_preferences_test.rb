@@ -13,12 +13,71 @@ class AccountPreferencesTest < ActionDispatch::IntegrationTest
     assert_select "nav a[href=?]", account_path, count: 0
     assert_select "nav a[href=?]", my_collections_path, count: 0
     assert_select ".account-menu", count: 0
+    assert_select 'form.guest-theme-switch[action=?][method="post"][data-turbo="false"]', theme_preference_path do
+      assert_select 'input[name="_method"][value="patch"]'
+      assert_select '[role="group"][aria-label="Theme"].segmented-control' do
+        assert_select 'button[name="theme"]', count: 3
+        assert_select 'button[value="system"][aria-pressed="true"]', text: "System"
+        assert_select 'button[value="light"][aria-pressed="false"]', text: "Light"
+        assert_select 'button[value="dark"][aria-pressed="false"]', text: "Dark"
+      end
+    end
+    assert_includes response.headers.fetch("Vary"), "Cookie"
 
     get account_path
     assert_redirected_to new_session_path
     assert_includes response.headers.fetch("Cache-Control"), "no-store"
     patch account_path, params: { catalog_account: { theme: "dark" } }
     assert_redirected_to new_session_path
+  end
+
+  test "guest theme follows the browser across public pages and is separate from the account" do
+    account = CatalogAccount.create!(email: "browser-theme@example.org", password: PASSWORD, theme: "light")
+    collection = account.collections.create!(name: "Synthetic shelf", preset: :vinyl, visibility: :public)
+    item = collection.items.create!(title: "Synthetic pressing")
+
+    https!
+    previous_url = collection_url(collection.slug, view: "list")
+    patch theme_preference_path, params: { theme: "dark" }, headers: { "Referer" => previous_url }
+    assert_redirected_to collection_url(collection.slug, view: "list")
+    assert_equal "dark", cookies[:cabinet_theme]
+    assert_match(/secure; httponly; samesite=lax/i, response.headers.fetch("Set-Cookie"))
+    follow_redirect!
+    assert_select 'html[data-theme="dark"]'
+    assert_select '.guest-theme-switch button[value="dark"][aria-pressed="true"]'
+    assert_equal "all", dark_stylesheet["media"]
+    assert_includes response.headers.fetch("Cache-Control"), "no-store"
+    assert_includes response.headers.fetch("Vary"), "Cookie"
+    get collection_item_path(collection.slug, item)
+    assert_select 'html[data-theme="dark"]'
+    assert_includes response.headers.fetch("Vary"), "Cookie"
+
+    sign_in(account)
+    get root_path
+    assert_select 'html[data-theme="light"]'
+    assert_select '.account-menu button[value="light"][aria-pressed="true"]'
+    assert_select ".guest-theme-switch", count: 0
+    patch theme_preference_path, params: { theme: "light" }
+    assert_equal "dark", cookies[:cabinet_theme]
+    delete session_path
+    follow_redirect!
+    assert_select 'html[data-theme="dark"]'
+
+    patch theme_preference_path, params: { theme: "unknown" }
+    assert_response :unprocessable_content
+    assert_equal "dark", cookies[:cabinet_theme]
+
+    patch theme_preference_path, params: { theme: "light" }, headers: { "Referer" => "https://example.org/leave" }
+    assert_redirected_to root_path
+    follow_redirect!
+    assert_select 'html[data-theme="light"]'
+    assert_nil dark_stylesheet
+
+    patch theme_preference_path, params: { theme: "system" }
+    follow_redirect!
+    assert_select 'html[data-theme="system"]'
+    assert_empty cookies[:cabinet_theme].to_s
+    assert_equal "(prefers-color-scheme: dark)", dark_stylesheet["media"]
   end
 
   test "the account menu saves the theme and returns to the same page" do
