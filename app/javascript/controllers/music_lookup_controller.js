@@ -147,12 +147,21 @@ export default class extends Controller {
       }
       if (!isUpload) headers["Content-Type"] = "application/json"
 
-      const response = await fetch(this.urlValue, {
+      const options = {
         method: "POST",
         signal: request.signal,
         headers,
         body: isUpload ? query : JSON.stringify({ music_lookup: query })
-      })
+      }
+      let response = await fetch(this.urlValue, options)
+      if (response.status === 429 && !isUpload && query.provider === "discogs") {
+        this.statusTarget.textContent = "Discogs is busy. Retrying…"
+        const delay = Math.min(5, Math.max(1, Number(response.headers.get("Retry-After")) || 2))
+        await new Promise(resolve => setTimeout(resolve, delay * 1000))
+        if (request.signal.aborted) return
+
+        response = await fetch(this.urlValue, options)
+      }
       const payload = await response.json()
       if (request.signal.aborted) return
       if (response.ok) {

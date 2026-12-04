@@ -39,7 +39,9 @@
 
       <% if @item.description.present? %><p class="long-text detail-description"><%= @item.description %></p><% end %>
       <% if (url = @item.source_link) %><p><%= link_to "View source record", url.to_s, rel: "noopener noreferrer" %></p><% end %>
-      <% if (url = @item.discogs_release_url) %><p><%= link_to "Data provided by Discogs", url, rel: "noopener noreferrer" %></p><% end %>
+      <% if @item.discogs_release_id.present? %>
+        <p><%= link_to "Data provided by Discogs", "https://www.discogs.com/release/#{@item.discogs_release_id}", rel: "noopener noreferrer" %></p>
+      <% end %>
       <% if @item.tracks.any? %>
         <section class="tracklist" aria-labelledby="tracklist-heading">
           <h2 id="tracklist-heading">Tracklist</h2>

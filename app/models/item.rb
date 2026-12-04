@@ -70,10 +70,6 @@ class Item < ApplicationRecord
     nil
   end
 
-  def discogs_release_url
-    "https://www.discogs.com/release/#{discogs_release_id}" if discogs_release_id.present?
-  end
-
   private
 
   def validate_field_values
