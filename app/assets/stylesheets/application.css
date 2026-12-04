@@ -115,10 +115,9 @@ img { display: block; max-width: 100%; }
 .collection-view-switch .button { padding-inline: .75rem; }
 .collection-view-switch [aria-current="page"] { text-decoration: underline; text-underline-offset: .16em; }
 .collection-browse-controls { display: flex; flex-wrap: wrap; align-items: end; gap: .65rem 1rem; margin-inline-start: auto; }
-.collection-page-sizes > div { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; }
-.collection-page-sizes span { margin-inline-end: .15rem; font-size: .9rem; color: var(--muted); }
+.collection-page-sizes { display: flex; align-items: end; gap: .35rem; }
+.collection-page-sizes .field { inline-size: 5rem; }
 .collection-page-sizes .button { padding-inline: .64rem; }
-.collection-page-sizes [aria-pressed="true"] { text-decoration: underline; text-underline-offset: .16em; }
 
 .collection-item-list { margin: 0; padding: 0; list-style: none; background: var(--surface); border: 1px solid var(--line); border-radius: .55rem; }
 .collection-item-row {

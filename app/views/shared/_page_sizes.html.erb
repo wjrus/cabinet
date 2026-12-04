@@ -1,5 +1,6 @@
 <% signed_in = current_account.present? %>
-<%= form_with url: (signed_in ? collection_preference_path : destination), method: (signed_in ? :patch : :get), class: "collection-page-sizes" do |form| %>
+<%= form_with url: (signed_in ? collection_preference_path : destination), method: (signed_in ? :patch : :get),
+      class: "collection-page-sizes", data: { controller: "page-size" } do |form| %>
   <% listing.filter_params.each do |key, value| %>
     <%= form.hidden_field key, value: value, id: nil %>
   <% end %>
@@ -8,12 +9,11 @@
     <%= form.hidden_field :collection_id, value: collection.id, id: nil %>
     <%= form.hidden_field :surface, value: "catalog", id: nil if catalog %>
   <% end %>
-  <div role="group" aria-label="Items per page">
-    <span>Per page</span>
-    <% listing.page_sizes.each do |size| %>
-      <% selected = size == listing.per_page %>
-      <%= button_tag size, type: "submit", name: "per_page", value: size,
-        class: ["button", ("selected" if selected)], aria: { pressed: selected } %>
-    <% end %>
+  <div class="field">
+    <%= form.label :per_page, "Per page", for: "collection-per-page" %>
+    <%= form.select :per_page, listing.page_sizes, { selected: listing.per_page }, id: "collection-per-page",
+          data: { action: "change->page-size#submit" }, aria: { describedby: "collection-per-page-help" } %>
+    <span id="collection-per-page-help" hidden>Changing the page size refreshes the results.</span>
   </div>
+  <%= button_tag "Apply", type: "submit", name: nil, class: "button", aria: { label: "Apply page size" }, data: { page_size_target: "apply" } %>
 <% end %>

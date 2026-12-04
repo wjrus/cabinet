@@ -22,16 +22,20 @@ class CollectionPreferencesTest < ActionDispatch::IntegrationTest
     sign_in(@owner)
     get collection_path(@collection.slug)
     assert_select ".collection-item-list"
-    assert_select 'button[name="per_page"][value="100"][aria-pressed="true"]', count: 1
+    assert_page_sizes %w[25 50 100], selected: "100"
 
     patch collection_preference_path, params: { collection_id: @collection.id, view: "grid" }
     assert_redirected_to collection_path(@collection.slug, per_page: 40, view: "grid")
     get collection_path(@collection.slug)
     assert_select ".item-grid"
-    assert_select 'button[name="per_page"][value="40"][aria-pressed="true"]', count: 1
+    assert_page_sizes %w[24 40], selected: "40"
 
     get my_collection_path(@collection)
-    assert_select 'button[name="per_page"][value="100"][aria-pressed="true"]', count: 1
+    assert_page_sizes %w[25 50 100], selected: "100"
+    assert_select 'form.collection-page-sizes[action=?][method="post"]', collection_preference_path do
+      assert_select 'input[name="_method"][value="patch"]', count: 1
+      assert_select 'input[name="surface"][value="catalog"]', count: 1
+    end
   end
 
   test "only the current account's supported preferences can be written" do
@@ -53,16 +57,31 @@ class CollectionPreferencesTest < ActionDispatch::IntegrationTest
   end
 
   test "guest page sizes are isolated to the current request" do
-    get collection_path(@collection.slug), params: { view: "list", per_page: "50" }
-    assert_select 'form[action=?][method="get"] button[name="per_page"][value="50"][aria-pressed="true"]', collection_path(@collection.slug), count: 1
+    path = collection_path(@collection.slug)
+    filters = { view: "list", q: "Sample", format_filter: "12″ Vinyl", sort: "title" }
+    get path, params: filters.merge(per_page: "50")
+    assert_select 'form.collection-page-sizes[action=?][method="get"][data-controller="page-size"]', path do
+      filters.each do |name, value|
+        assert_select 'input[type="hidden"][name=?][value=?]', name.to_s, value, count: 1
+      end
+      assert_select 'label[for="collection-per-page"]', text: "Per page"
+      assert_select 'select[id="collection-per-page"][data-action="change->page-size#submit"]', count: 1
+      assert_select 'button[type="submit"][data-page-size-target="apply"]:not([hidden])', text: "Apply"
+    end
+    assert_page_sizes %w[25 50 100], selected: "50"
 
-    get collection_path(@collection.slug), params: { view: "list", per_page: "40" }
-    assert_select 'button[name="per_page"][value="25"][aria-pressed="true"]', count: 1
-    assert_select 'button[name="per_page"][value="40"]', count: 0
+    get path, params: { view: "list", per_page: "40" }
+    assert_page_sizes %w[25 50 100], selected: "25"
     assert_equal 25, @owner.reload.list_page_size
   end
 
   private
+
+  def assert_page_sizes(options, selected:)
+    choices = css_select('select[name="per_page"] option')
+    assert_equal options, choices.map { |option| option["value"] }
+    assert_select 'select[name="per_page"] option[selected][value=?]', selected, count: 1
+  end
 
   def sign_in(account)
     post session_path, params: { email: account.email, password: PASSWORD }
