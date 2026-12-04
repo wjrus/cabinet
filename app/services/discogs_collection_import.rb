@@ -27,14 +27,16 @@ class DiscogsCollectionImport
         .group(:discogs_release_id).count
       fields = @collection.active_fields.index_by { |field| field.fetch("key") }
       entries.each do |entry|
-        format = catalog_format(entry.fetch(:format))
+        media = format_parts(entry.fetch(:format))
+        matching = matching_media(media)
+        format = catalog_format(media, matching)
         release_id = entry.fetch(:discogs_release_id)
         if format.nil?
           counts[:skipped] += 1
         elsif remaining.fetch(release_id, 0).positive?
           remaining[release_id] -= 1
           counts[:existing] += 1
-        elsif create_item(entry.merge(format: format), fields)
+        elsif create_item(entry.merge(format: format), fields, matching)
           counts[:created] += 1
         else
           counts[:skipped] += 1
@@ -94,32 +96,46 @@ class DiscogsCollectionImport
       format = text(row["format"])
       return unless release_id && Discogs::RELEASE_ID.match?(release_id) && title && title.length <= 240 && format
 
+      released = text(row["released"])
       {
         title: title,
         creator: text(row["artist"]).to_s,
-        year: text(row["released"]).to_s[/\A([1-9][0-9]{3})(?:\z|-)/, 1],
+        year: released.to_s[/\A([1-9][0-9]{3})(?:\z|-)/, 1],
         format: format,
         discogs_release_id: release_id,
         barcode: barcode(row["barcode"]),
         field_values: {
           "label" => text(row["label"]), "catalog_number" => text(row["catalog#"]),
-          "country" => text(row["country"]), "pressing" => format
+          "country" => text(row["country"]), "pressing" => format,
+          "release_date" => (ReleaseMetadata.date(released) if @collection.vinyl?)
         }.compact
       }
     end
 
-    def catalog_format(format)
-      media = format.split(/\s+\+\s+/).map do |part|
+    def format_parts(format)
+      format.split(/\s+\+\s+/).map do |part|
         name, *descriptions = part.split(",").map(&:strip)
-        [ name.to_s.sub(/\A[0-9]+\s*[x×]\s*/i, ""), descriptions ]
+        quantity = 1
+        name = name.to_s.sub(/\A([0-9]+)\s*[x×]\s*/i) do
+          digits = Regexp.last_match(1)
+          quantity = digits.length <= 4 ? digits.to_i : 0
+          ""
+        end
+        [ name, descriptions, quantity ]
       end
-      matching = media.filter_map do |name, descriptions|
+    end
+
+    def matching_media(media)
+      media.filter_map do |name, descriptions, quantity|
         medium = VINYL_SIZES[name] || MEDIUM_ALIASES.fetch(name.downcase, name)
         # A release classification such as Box Set is not a physical medium.
         next if MusicFormat::COMPACT_DISC_TYPES.include?(medium)
 
-        [ medium, [ name, *descriptions ] ] if @collection.allows_music_format?(medium)
+        [ medium, [ name, *descriptions ], quantity ] if @collection.allows_music_format?(medium)
       end
+    end
+
+    def catalog_format(media, matching)
       return if matching.empty?
 
       release_descriptions = media.flat_map do |name, descriptions|
@@ -139,8 +155,14 @@ class DiscogsCollectionImport
       code.match?(/\A[[:alnum:]]{1,40}\z/) ? code : ""
     end
 
-    def create_item(entry, fields)
-      values = entry.fetch(:field_values).select do |key, value|
+    def create_item(entry, fields, matching)
+      metadata = entry.fetch(:field_values)
+      if @collection.vinyl?
+        quantities = matching.map { |_medium, _descriptions, quantity| quantity }
+        metadata = metadata.merge("disc_count" => quantities.sum.to_s) if quantities.all?(&:positive?)
+      end
+
+      values = metadata.select do |key, value|
         field = fields[key]
         value.length <= 500 && field &&
           (field["kind"] == "text" || (field["kind"] == "choice" && field.fetch("options").include?(value)))

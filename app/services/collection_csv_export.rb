@@ -23,6 +23,7 @@ class CollectionCsvExport
 
   def initialize(collection, include_private_notes: false)
     @columns = COLUMNS.dup
+    @columns["MusicBrainz release ID"] = :musicbrainz_release_id if collection.vinyl?
     @columns["Private notes"] = :private_notes if include_private_notes
     @fields = collection.active_fields
     @last_item_id = collection.items.maximum(:id)
@@ -45,7 +46,7 @@ class CollectionCsvExport
   private
 
   def headers
-    used = (COLUMNS.keys + [ "Private notes" ]).index_by(&:downcase)
+    used = (@columns.keys + [ "Private notes" ]).index_by(&:downcase)
     custom_headers = @fields.map do |field|
       label = export_value(field.fetch("label"))
       header = label

@@ -222,11 +222,12 @@ class MusicBrainz
 
       credits = objects(release["artist-credit"])
       labels = objects(release["label-info"])
-      media = objects(release["media"]).pluck("format") & physical_formats
+      media_formats = objects(release["media"]).pluck("format")
+      media = media_formats & physical_formats
       matches = media & formats
       return if matches.empty?
 
-      date = string(release["date"])
+      date = ReleaseMetadata.date(release["date"])
       if collection
         group = release["release-group"]
         descriptions = []
@@ -236,7 +237,7 @@ class MusicBrainz
         catalog_formats = matches.filter_map { |format| collection.catalog_music_format(format, descriptions: descriptions) }.uniq
       end
 
-      {
+      metadata = {
         id: id,
         title: title,
         creator: credits.map { |credit| "#{credit["name"]}#{credit["joinphrase"]}" }.join.strip.presence,
@@ -251,6 +252,10 @@ class MusicBrainz
         disambiguation: string(release["disambiguation"]),
         source_url: "#{BASE_URL}/release/#{id}"
       }.compact
+      if collection&.vinyl? && media_formats.all?(&:present?)
+        metadata[:disc_count] = media_formats.count { |format| collection.allows_music_format?(format) }.to_s
+      end
+      metadata
     end
 
     def joined_values(values)

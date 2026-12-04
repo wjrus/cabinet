@@ -8,8 +8,17 @@ class Collection < ApplicationRecord
   MAX_FORMAT_CHOICES = 24
   MUSIC_PRESETS = %w[vinyl compact_disc].freeze
   RELEASE_FIELDS = { "label" => "Label", "catalog_number" => "Catalog number", "country" => "Country", "pressing" => "Pressing" }.freeze
+  VINYL_FIELDS = RELEASE_FIELDS.merge(
+    "release_date" => "Release date",
+    "disc_count" => "Disc count",
+    "playback_speed" => "Playback speed",
+    "edition" => "Edition",
+    "matrix_runout" => "Matrix / runout",
+    "genres" => "Genres",
+    "styles" => "Styles"
+  ).freeze
   PRESET_FIELDS = {
-    "vinyl" => RELEASE_FIELDS,
+    "vinyl" => VINYL_FIELDS,
     "compact_disc" => RELEASE_FIELDS,
     "books" => { "publisher" => "Publisher", "isbn" => "ISBN", "edition" => "Edition" }
   }.freeze
@@ -44,17 +53,22 @@ class Collection < ApplicationRecord
     return @schema_fields if @schema_fields
     return preset_fields if new_record? && field_definitions.empty?
 
-    field_definitions.map { |field| normalize_field(field) }
+    schema_fields_from(field_definitions)
   end
 
   def schema_fields=(rows)
     rows = rows.to_h.values unless rows.is_a?(Array)
-    @schema_limit_exceeded = rows.size > MAX_FIELDS
-    @schema_fields = rows.first(MAX_FIELDS).map { |row| normalize_field(row.to_h.stringify_keys) }
+    submission_limit = MAX_FIELDS + VINYL_FIELDS.size
+    @schema_limit_exceeded = rows.size > submission_limit
+    @schema_fields = rows.first(submission_limit).map { |row| normalize_field(row.to_h.stringify_keys) }
   end
 
   def active_fields
     schema_fields.reject { |field| field["archived"] }
+  end
+
+  def vinyl_standard_field?(key)
+    vinyl? && VINYL_FIELDS.key?(key)
   end
 
   def music?
@@ -101,11 +115,13 @@ class Collection < ApplicationRecord
 
   def validate_field_definitions
     fields = @schema_fields ? merge_schema_draft : schema_fields
-    if @schema_limit_exceeded || fields.size > MAX_FIELDS
-      errors.add(:schema_fields, "can contain up to #{MAX_FIELDS} fields including archived fields")
+    custom_fields = fields.reject { |field| vinyl_standard_field?(field.fetch("key")) }
+    field_type = vinyl? ? "custom fields" : "fields"
+    if @schema_limit_exceeded || custom_fields.size > MAX_FIELDS
+      errors.add(:schema_fields, "can contain up to #{MAX_FIELDS} #{field_type} including archived fields")
     end
-    if fields.count { |field| !field["archived"] } > MAX_ACTIVE_FIELDS
-      errors.add(:schema_fields, "can contain up to #{MAX_ACTIVE_FIELDS} active fields")
+    if custom_fields.count { |field| !field["archived"] } > MAX_ACTIVE_FIELDS
+      errors.add(:schema_fields, "can contain up to #{MAX_ACTIVE_FIELDS} active #{field_type}")
     end
 
     keys = fields.pluck("key")
@@ -119,7 +135,7 @@ class Collection < ApplicationRecord
   end
 
   def merge_schema_draft
-    stored = (persisted? ? field_definitions_in_database.map { |field| normalize_field(field) } : preset_fields).index_by { |field| field.fetch("key") }
+    stored = (persisted? ? schema_fields_from(field_definitions_in_database) : preset_fields).index_by { |field| field.fetch("key") }
     submitted = @schema_fields.map do |field|
       key = field.fetch("key")
       if key.blank?
@@ -154,6 +170,14 @@ class Collection < ApplicationRecord
 
   def preset_fields
     PRESET_FIELDS.fetch(preset, {}).map { |key, label| normalize_field({ "key" => key, "label" => label }) }
+  end
+
+  def schema_fields_from(definitions)
+    fields = definitions.map { |field| normalize_field(field) }
+    return fields unless vinyl?
+
+    keys = fields.pluck("key")
+    fields + preset_fields.reject { |field| keys.include?(field.fetch("key")) }
   end
 
   def normalize_field(field)

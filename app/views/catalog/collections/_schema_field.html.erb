@@ -7,7 +7,7 @@
 <% input_name = "collection[schema_fields][#{index}]" %>
 <% input_id = "collection_schema_fields_#{index}" %>
 
-<li class="schema-builder-row" data-schema-row>
+<li class="schema-builder-row" data-schema-row <%= "data-schema-standard" if local_assigns[:standard] %>>
   <%= hidden_field_tag "#{input_name}[key]", key, id: nil %>
   <%= hidden_field_tag "#{input_name}[archived]", archived ? "1" : "0", id: nil, data: { schema_archived: true } %>
 

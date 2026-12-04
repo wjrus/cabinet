@@ -5,15 +5,39 @@ class CollectionSchemaTest < ActiveSupport::TestCase
     @owner = CatalogAccount.create!(email: "schema-owner@example.org", password: "example schema password")
   end
 
-  test "legacy field definitions and music lookup keys remain active text fields" do
+  test "existing and new vinyl collections have standard fields alongside their saved definitions" do
     old = @owner.collections.create!(name: "Sample record sleeves", preset: "vinyl", field_definitions: [
-      { "key" => "catalog_number", "label" => "Catalog number" }
+      { "key" => "catalog_number", "label" => "Catalog code" },
+      { "key" => "label", "label" => "Imprint", "archived" => true },
+      { "key" => "field_custom", "label" => "Edition" }
     ])
-    assert_equal [ "catalog_number" ], old.active_fields.pluck("key")
-    assert_equal "text", old.active_fields.sole.fetch("kind")
+    vinyl = @owner.collections.create!(name: "New record sleeves", preset: :vinyl)
+    standard_keys = %w[label catalog_number country pressing release_date disc_count playback_speed edition matrix_runout genres styles]
+    assert_equal standard_keys, vinyl.active_fields.pluck("key")
+    assert_equal [ "text" ], vinyl.active_fields.pluck("kind").uniq
+    assert_equal [ "catalog_number", "label", "field_custom" ], old.reload.field_definitions.pluck("key")
+    assert_equal [ "catalog_number", "field_custom", *standard_keys.excluding("label", "catalog_number") ], old.active_fields.pluck("key")
+    assert_equal "Catalog code", old.active_fields.first.fetch("label")
+    assert_equal "Imprint", old.schema_fields.find { |field| field.fetch("key") == "label" }.fetch("label")
 
-    fresh = @owner.collections.create!(name: "Sample discs", preset: "compact_disc")
-    assert_includes fresh.active_fields.pluck("key"), "catalog_number"
+    discs = @owner.collections.create!(name: "Sample discs", preset: :compact_disc)
+    assert_equal %w[label catalog_number country pressing], discs.active_fields.pluck("key")
+  end
+
+  test "archiving and restoring a vinyl default preserves the item value" do
+    collection = @owner.collections.create!(name: "Existing records", preset: :vinyl, field_definitions: [
+      { "key" => "pressing", "label" => "Pressing" }
+    ])
+    item = collection.items.create!(title: "Sample record", field_values: { "release_date" => "1975-02" })
+    release_date = collection.active_fields.find { |field| field.fetch("key") == "release_date" }
+
+    collection.update!(schema_fields: [ release_date.merge("archived" => "1") ])
+    assert_not_includes collection.reload.active_fields.pluck("key"), "release_date"
+    assert_equal "1975-02", item.reload.field_values.fetch("release_date")
+
+    collection.update!(schema_fields: [ release_date ])
+    assert_includes collection.reload.active_fields.pluck("key"), "release_date"
+    assert_equal "1975-02", item.reload.field_values.fetch("release_date")
   end
 
   test "schema preserves stable identities through rename, reordering, archive and restore" do

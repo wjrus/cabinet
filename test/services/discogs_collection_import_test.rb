@@ -21,7 +21,8 @@ class DiscogsCollectionImportTest < ActiveSupport::TestCase
     assert_equal "Wind & Wire", item.title
     assert_equal "12″ Vinyl", item.format
     assert_equal 1995, item.year
-    assert_equal({ "label" => "Harbor Records", "catalog_number" => "HR-19", "pressing" => format }, item.field_values)
+    assert_equal({ "label" => "Harbor Records", "catalog_number" => "HR-19", "pressing" => format,
+      "release_date" => "1995-07", "disc_count" => "3" }, item.field_values)
     assert item.private_notes.blank?
     assert item.description.blank?
     assert_not item.cover.attached?
@@ -40,6 +41,7 @@ class DiscogsCollectionImportTest < ActiveSupport::TestCase
     assert_equal "10″ Vinyl", @collection.items.find_by!(discogs_release_id: "710013").format
     assert_equal "Local title", existing.reload.title
     assert_equal "Local shelf", existing.private_notes
+    assert_empty existing.field_values
   end
 
   test "classifies matching media from the same export and skips mismatches before counting copies" do
@@ -63,7 +65,34 @@ class DiscogsCollectionImportTest < ActiveSupport::TestCase
     assert_equal({ created: 4, existing: 0, skipped: 2 }, disc_service.import(StringIO.new(data)))
     assert_equal({ "710012" => "Album", "710015" => "EP", "710016" => "Box Set", "710017" => "Other CD" },
       discs.items.pluck(:discogs_release_id, :format).to_h)
+    assert discs.items.all? { |item| (item.field_values.keys & %w[release_date disc_count]).empty? }
     assert_equal({ created: 0, existing: 4, skipped: 2 }, disc_service.import(StringIO.new(data)))
+  end
+
+  test "counts only vinyl media in bundles and keeps known release date precision" do
+    data = export([
+      sample_row(format: '2 × Vinyl, 10", EP + 7", Single + 3xCD, Album + Box Set', released: "1996-07-05"),
+      sample_row(release_id: "710013", format: '12", Single', released: "1997-00-00"),
+      sample_row(release_id: "710014", format: "LP, Album", released: "1998-07")
+    ])
+
+    assert_equal({ created: 3, existing: 0, skipped: 0 }, @service.import(StringIO.new(data)))
+    assert_equal [
+      [ "10″ Vinyl", "3", "1996-07-05" ],
+      [ "12″ Vinyl", "1", "1997" ],
+      [ "12″ Vinyl", "1", "1998-07" ]
+    ], @collection.items.order(:discogs_release_id).map { |item| [ item.format, *item.field_values.values_at("disc_count", "release_date") ] }
+  end
+
+  test "unknown vinyl quantities and invalid dates leave the optional fields blank" do
+    data = export([
+      sample_row(format: '0xLP, Album + 7", Single', released: "1996-01-32"),
+      sample_row(release_id: "710013", format: "99999999999999999999xVinyl, LP", released: "1997-13-00")
+    ])
+
+    assert_equal({ created: 2, existing: 0, skipped: 0 }, @service.import(StringIO.new(data)))
+    assert_equal [ 1996, 1997 ], @collection.items.order(:year).pluck(:year)
+    assert @collection.items.all? { |item| (item.field_values.keys & %w[release_date disc_count]).empty? }
   end
 
   test "skips digital or malformed records without exposing ignored fields" do

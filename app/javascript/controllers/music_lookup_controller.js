@@ -11,20 +11,32 @@ const fields = {
   country: "item[field_values][country]"
 }
 
+const vinylFields = {
+  release_date: "item[field_values][release_date]",
+  pressing: "item[field_values][pressing]",
+  disc_count: "item[field_values][disc_count]",
+  playback_speed: "item[field_values][playback_speed]",
+  edition: "item[field_values][edition]",
+  genres: "item[field_values][genres]",
+  styles: "item[field_values][styles]",
+  musicbrainz_release_id: "item[musicbrainz_release_id]"
+}
+
 const formatField = "item[format]"
 const discogsReleaseField = "item[discogs_release_id]"
 
 export default class extends Controller {
   static targets = ["searchButton", "coverButton", "status", "options", "overwrite", "results", "tracklistButton",
-    "moreButton", "discogsAttribution", "coverArtMbid", "coverArtPreview", "coverArtSettings", "coverArtLookup",
+    "moreButton", "discogsAttribution", "discogsDetailsButton", "coverArtMbid", "coverArtPreview", "coverArtSettings", "coverArtLookup",
     "coverArtPublication", "publicCoverArt"]
-  static values = { url: String, newItem: Boolean, collectionId: String }
+  static values = { url: String, newItem: Boolean, collectionId: String, vinyl: Boolean }
 
   connect() {
     this.form = this.element.closest("form") ?? this.element.querySelector("form")
     if (this.form) {
       for (const button of this.searchButtonTargets) button.hidden = false
       if (this.hasCoverButtonTarget) this.coverButtonTarget.hidden = false
+      this.updateDiscogsDetails()
     }
   }
 
@@ -99,6 +111,7 @@ export default class extends Controller {
     if (this.hasMoreButtonTarget) this.moreButtonTarget.hidden = true
     if (this.hasDiscogsAttributionTarget) this.discogsAttributionTarget.hidden = true
     this.overwriteTarget.checked = false
+    this.updateDiscogsDetails()
   }
 
   lookupFormat() {
@@ -131,6 +144,39 @@ export default class extends Controller {
       this.overwriteTarget.checked = false
       this.statusTarget.textContent = "Tracklist added. Review the item and save when ready."
     })
+  }
+
+  loadDiscogsDetails() {
+    const id = this.discogsReleaseId()
+    if (this.request || !id) return
+
+    return this.lookup({ provider: "discogs", discogs_release_id: id, collection_id: this.collectionIdValue },
+      this.discogsDetailsButtonTarget, "Loading Discogs pressing details…", ({ release }) => {
+        if (this.discogsReleaseId() !== id) return
+
+        const changed = this.fillRelease(release, "discogs", true)
+        if (this.hasDiscogsAttributionTarget) {
+          this.discogsAttributionTarget.href = release.source_url
+          this.discogsAttributionTarget.hidden = false
+        }
+        this.overwriteTarget.checked = false
+        this.statusTarget.textContent = changed
+          ? "Discogs pressing details added. Review the item and save when ready."
+          : "The available Discogs details are already filled in or your existing values were kept."
+      })
+  }
+
+  discogsReleaseId() {
+    const id = this.form.elements.namedItem(discogsReleaseField)?.value.trim()
+    if (/^[1-9][0-9]{0,19}$/.test(id ?? "")) return id
+  }
+
+  updateDiscogsDetails() {
+    if (!this.hasDiscogsDetailsButtonTarget) return
+
+    const available = Boolean(this.discogsReleaseId())
+    this.discogsDetailsButtonTarget.hidden = !available
+    this.optionsTarget.hidden = !available && this.resultsTarget.children.length === 0
   }
 
   async lookup(query, button, message, onSuccess) {
@@ -277,20 +323,7 @@ export default class extends Controller {
       if (currentId !== release.id) this.setCoverArt(null, null)
     }
 
-    let changed = this.applyFormat(release.catalog_format)
-    for (const [key, name] of Object.entries(fields)) {
-      if (key === "source_url" && provider === "discogs") continue
-
-      const value = release[key]
-      const input = this.form.elements.namedItem(name)
-      if (!value || !input || input.disabled || input.readOnly || input.value === value) continue
-      const searchedText = this.newItemValue && ["title", "creator"].includes(key) && input.value.trim() === this.searchTerms[key]
-      if (input.value.trim() && !searchedText && !this.overwriteTarget.checked) continue
-      if (input.maxLength >= 0 && value.length > input.maxLength) continue
-
-      this.fillField(input, value)
-      changed = true
-    }
+    let changed = this.fillRelease(release, provider)
     if (provider === "discogs") {
       if (discogsId && discogsId.value !== release.id) {
         this.fillField(discogsId, release.id)
@@ -307,6 +340,36 @@ export default class extends Controller {
     if (this.hasCoverArtSettingsTarget && !this.hasUploadedFront()) {
       return this.lookupCoverArt(provider, release.id, button, message)
     }
+  }
+
+  fillRelease(release, provider, exactDiscogs = false) {
+    const vinyl = this.vinylValue
+    const discogs = provider === "discogs"
+    const inputNames = vinyl && (!discogs || exactDiscogs) ? { ...fields, ...vinylFields } : { ...fields }
+    if (exactDiscogs) inputNames.tracklist = "item[tracklist]"
+    const values = {
+      ...release,
+      release_date: release.date,
+      pressing: release.format,
+      edition: release.edition ?? release.disambiguation,
+      musicbrainz_release_id: discogs ? null : release.id
+    }
+    let changed = this.applyFormat(release.catalog_format)
+    for (const [key, name] of Object.entries(inputNames)) {
+      if (key === "source_url" && (discogs || vinyl)) continue
+
+      const value = values[key]
+      const input = this.form.elements.namedItem(name)
+      if (typeof value !== "string" || !value || !input || input.disabled || input.readOnly || input.value === value) continue
+      const searchedText = this.newItemValue && ["title", "creator"].includes(key) && input.value.trim() === this.searchTerms[key]
+      if (input.value.trim() && !searchedText && !this.overwriteTarget.checked) continue
+      if (input.maxLength >= 0 && value.length > input.maxLength) continue
+      if (input.options && !Array.from(input.options).some(option => option.value === value)) continue
+
+      this.fillField(input, value)
+      changed = true
+    }
+    return changed
   }
 
   findSavedCover(event) {
@@ -344,6 +407,7 @@ export default class extends Controller {
   }
 
   updateCoverArtPreview(event) {
+    if (event?.target.name === discogsReleaseField) this.updateDiscogsDetails()
     if (!this.hasCoverArtSettingsTarget) return
     if (event?.target.name === discogsReleaseField && this.coverArtMbidTarget.value) this.setCoverArt(null, null)
 

@@ -2,7 +2,7 @@ module Catalog
   class MusicLookupsController < BaseController
     def create
       fields = params.expect(music_lookup: [ :provider, :collection_id, :title, :creator, :catalog_number, :barcode, :format, :page,
-        :release_id, :cover, :item_id, :artwork_musicbrainz_id, :artwork_discogs_id ])
+        :release_id, :discogs_release_id, :cover, :item_id, :artwork_musicbrainz_id, :artwork_discogs_id ])
       source = fields.delete(:provider).presence || "musicbrainz"
       query = fields.slice(:title, :creator, :catalog_number, :barcode, :format).to_h.symbolize_keys
       collection = lookup_collection(fields[:collection_id])
@@ -10,6 +10,15 @@ module Catalog
       if fields.key?(:artwork_musicbrainz_id) || fields.key?(:artwork_discogs_id)
         mbid = CoverArtArchive.new.resolve(musicbrainz_id: fields[:artwork_musicbrainz_id], discogs_id: fields[:artwork_discogs_id])
         render json: { cover_art_mbid: mbid, cover_art_url: CoverArtArchive.image_url(mbid) }
+      elsif source == "discogs" && fields.key?(:discogs_release_id)
+        raise Discogs::InvalidQuery, "Choose a Vinyl collection for pressing details." unless collection&.vinyl?
+
+        release = Discogs.new.release_details(release_id: fields[:discogs_release_id], collection:)
+        if release
+          render json: { release: }
+        else
+          render json: { error: "Discogs could not find this release." }, status: :not_found
+        end
       elsif source == "discogs"
         result = Discogs.new.search(**query, page: fields[:page] || 1, collection: collection)
         counts = pressing_counts(collection, result.fetch(:releases))

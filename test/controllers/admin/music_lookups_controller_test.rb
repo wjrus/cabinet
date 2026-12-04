@@ -73,6 +73,25 @@ class Admin::MusicLookupsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "Choose a physical format for this collection.", response.parsed_body["error"]
   end
 
+  test "exact Discogs details validate the owned vinyl collection and release ID" do
+    owner = sign_in_for_cover
+    records = owner.collections.create!(name: "Sample records", preset: :vinyl)
+    discs = owner.collections.create!(name: "Sample discs", preset: :compact_disc)
+
+    post my_music_lookup_path, params: { music_lookup: {
+      provider: "discogs", collection_id: discs.id, discogs_release_id: "123456"
+    } }, as: :json
+    assert_response :unprocessable_content
+    assert_equal "Choose a Vinyl collection for pressing details.", response.parsed_body["error"]
+
+    post my_music_lookup_path, params: { music_lookup: {
+      provider: "discogs", collection_id: records.id, discogs_release_id: "../release"
+    } }, as: :json
+    assert_response :unprocessable_content
+    assert_equal "Choose a valid Discogs release ID.", response.parsed_body["error"]
+    assert_equal "no-store", response.headers["Cache-Control"]
+  end
+
   private
     def sign_in_for_cover
       admin = CatalogAccount.create!(email: "cover-test@example.org", password: "example-cover-password")

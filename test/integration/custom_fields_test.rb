@@ -51,4 +51,35 @@ class CustomFieldsTest < ActionDispatch::IntegrationTest
     assert_response :unprocessable_content
     assert_equal [ original ], collection.reload.active_fields
   end
+
+  test "vinyl settings submit all standard fields at both custom field limits" do
+    custom_fields = Array.new(Collection::MAX_FIELDS) do |index|
+      { "key" => "field_#{index}", "label" => "Sample field #{index}", "kind" => "text", "archived" => index >= Collection::MAX_ACTIVE_FIELDS }
+    end
+    collection = @account.collections.create!(name: "Full record schema", preset: :vinyl, field_definitions: custom_fields)
+
+    get edit_my_collection_path(collection)
+    assert_response :success
+    assert_select "ul.schema-builder-list > li[data-schema-standard]", count: Collection::VINYL_FIELDS.size
+    assert_select "ul.schema-builder-list > li:not([data-schema-standard])", count: Collection::MAX_FIELDS
+
+    rows = collection.schema_fields.each_with_index.to_h do |field, index|
+      archived = field.fetch("archived") || field.fetch("key") == "styles"
+      [ index.to_s, field.merge("archived" => archived ? "1" : "0", "options" => "") ]
+    end
+    patch my_collection_path(collection), params: { collection: { schema_fields: rows } }
+    assert_redirected_to my_collection_path(collection)
+    assert_equal rows.values.pluck("key"), collection.reload.field_definitions.pluck("key")
+    assert_not_includes collection.active_fields.pluck("key"), "styles"
+
+    rows.values.find { |field| field.fetch("key") == "styles" }["archived"] = "0"
+    patch my_collection_path(collection), params: { collection: { schema_fields: rows } }
+    assert_redirected_to my_collection_path(collection)
+    assert_includes collection.reload.active_fields.pluck("key"), "styles"
+
+    rows.fetch(Collection::MAX_ACTIVE_FIELDS.to_s)["archived"] = "0"
+    patch my_collection_path(collection), params: { collection: { schema_fields: rows } }
+    assert_response :unprocessable_content
+    assert_match "up to #{Collection::MAX_ACTIVE_FIELDS} active custom fields", response.body
+  end
 end

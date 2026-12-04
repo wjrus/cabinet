@@ -16,7 +16,7 @@ class Item < ApplicationRecord
   normalizes :title, :creator, :format, :source_url, with: ->(text) { text.strip }
   normalizes :barcode, with: ->(text) { text.gsub(/[[:space:]-]+/, "") }
   normalizes :discogs_release_id, with: ->(text) { text.strip.presence }
-  normalizes :cover_art_mbid, with: ->(text) { text.strip.downcase.presence }
+  normalizes :musicbrainz_release_id, :cover_art_mbid, with: ->(text) { text.strip.downcase.presence }
 
   validates :title, presence: true, length: { maximum: 240 }
   validates :creator, :format, length: { maximum: 160 }
@@ -28,7 +28,8 @@ class Item < ApplicationRecord
   validates :source_url, length: { maximum: 500 }
   validates :discogs_release_id, length: { maximum: DISCOGS_RELEASE_ID_MAX_LENGTH },
     format: { with: /\A[1-9][0-9]*\z/, message: "must be a positive number using digits only" }, allow_nil: true
-  validates :cover_art_mbid, format: { with: MusicBrainz::RELEASE_ID, message: "must be a MusicBrainz release UUID" }, allow_nil: true
+  validates :musicbrainz_release_id, :cover_art_mbid,
+    format: { with: MusicBrainz::RELEASE_ID, message: "must be a MusicBrainz release UUID" }, allow_nil: true
   validates :cover_art_mbid, presence: true, if: :public_cover_art?
   validate :validate_source_url
   validate :validate_field_values

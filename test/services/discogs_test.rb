@@ -128,6 +128,137 @@ class DiscogsTest < ActiveSupport::TestCase
     assert_raises(Discogs::Unavailable) { provider.release_thumbnail(release_id: "810724") }
   end
 
+  test "returns bounded metadata from the exact release with its playback format and track positions" do
+    provider = provider_for({
+      "id" => 9_000_001_337, "title" => " Wind & Wire ", "year" => 1995, "released" => "1995-03-00", "country" => "UK",
+      "artists" => [ { "name" => "River Glass (2)", "join" => "feat." }, { "name" => "Copper Unit", "anv" => "Copper" } ],
+      "labels" => [ { "name" => "Harbor Records", "catno" => "HR-19" }, { "name" => "Harbor Records", "catno" => "none" } ],
+      "formats" => [ { "name" => "Vinyl", "qty" => "2", "descriptions" => [ "LP", "Album", "Reissue" ], "text" => "Clear Blue" } ],
+      "genres" => [ "Electronic", "Folk", "Electronic" ], "styles" => [ "Ambient" ],
+      "identifiers" => [ { "type" => "Barcode", "value" => "042526000010" }, { "type" => "Barcode", "value" => "0 42526-00001 0" },
+                         { "type" => "Matrix / Runout", "value" => "HR-19 A" } ],
+      "tracklist" => [ { "type_" => "heading", "position" => "", "title" => "Side A" },
+                       { "type_" => "track", "position" => "A1", "title" => "North Pier" },
+                       { "type_" => "index", "position" => "", "title" => "Wire Suite", "sub_tracks" => [
+                         { "position" => "B1a", "title" => "Interlude" }, { "position" => "B1b", "title" => "Finale" }
+                       ] } ],
+      "notes" => "Source notes outside the draft", "images" => [ { "type" => "primary", "uri" => "https://i.discogs.com/full-size.jpeg" } ],
+      "uri" => "https://example.org/untrusted-source", "community" => { "want" => 35 }
+    })
+
+    assert_equal({
+      id: "9000001337", title: "Wind & Wire", creator: "River Glass feat. Copper", year: "1995", date: "1995-03", country: "UK",
+      format: "2 × Vinyl, LP, Album, Reissue, Clear Blue", catalog_format: "12″ Vinyl", disc_count: "2", playback_speed: "33⅓ RPM",
+      edition: "Reissue, Clear Blue", genres: "Electronic, Folk", styles: "Ambient", label: "Harbor Records", catalog_number: "HR-19",
+      barcode: "042526000010", tracklist: "Side A\nA1 North Pier\nWire Suite\nB1a Interlude\nB1b Finale",
+      source_url: "https://www.discogs.com/release/9000001337"
+    }, provider.release_details(release_id: "9000001337", collection: Collection.new(preset: :vinyl)))
+    assert_equal "/releases/9000001337", provider.request.uri.path
+    assert_nil provider.request.uri.query
+    assert_equal "Discogs token=synthetic-test-token", provider.request["Authorization"]
+  end
+
+  test "supports mixed physical releases without treating non-vinyl media as record discs" do
+    formats = [
+      { "name" => "Vinyl", "qty" => "2", "descriptions" => [ "LP" ] },
+      { "name" => "Vinyl", "qty" => "1", "descriptions" => [ '7"', "45 RPM" ] },
+      { "name" => "CD", "qty" => "1", "descriptions" => [ "Album" ] },
+      { "name" => "File", "qty" => "1", "descriptions" => [ "FLAC" ] },
+      { "name" => "Box Set", "qty" => "1", "descriptions" => [ "Limited Edition" ] }
+    ]
+    provider = provider_for({ "id" => 9_000_001_337, "title" => "Wind & Wire", "formats" => formats })
+
+    result = provider.release_details(release_id: 9_000_001_337, collection: Collection.new(preset: :vinyl))
+
+    assert_equal "2 × Vinyl, LP + Vinyl, 7\", 45 RPM + CD, Album + Box Set, Limited Edition", result.fetch(:format)
+    assert_equal "3", result.fetch(:disc_count)
+    assert_equal "33⅓ / 45 RPM", result.fetch(:playback_speed)
+    assert_equal "Limited Edition", result.fetch(:edition)
+    assert_not result.key?(:catalog_format)
+  end
+
+  test "does not infer missing variables from size or assign a barcode with competing identifiers" do
+    unknown_speed = { "name" => "Vinyl", "descriptions" => [ '7"', "Single" ] }
+    identifiers = [ { "type" => "Barcode", "value" => "012345678905" }, { "type" => "Barcode", "value" => "012345678912" } ]
+    release = { "id" => 9_000_001_337, "title" => "Wind & Wire", "formats" => [ unknown_speed ], "identifiers" => identifiers }
+
+    single = provider_for(release, "single").release_details(release_id: 9_000_001_337)
+    assert_equal "7″ Vinyl", single.fetch(:catalog_format)
+    assert_not single.key?(:disc_count)
+    assert_not single.key?(:playback_speed)
+    assert_not single.key?(:barcode)
+
+    formats = [ { "name" => "Vinyl", "qty" => "1", "descriptions" => [ "LP" ] }, { "name" => "Vinyl", "qty" => "1" } ]
+    release["formats"] = formats
+    identifiers.last["value"] = "unrecognized"
+    mixed = provider_for(release, "mixed").release_details(release_id: 9_000_001_337)
+    assert_equal "2", mixed.fetch(:disc_count)
+    assert_not mixed.key?(:catalog_format)
+    assert_not mixed.key?(:playback_speed)
+    assert_not mixed.key?(:barcode)
+
+    formats.first["descriptions"] = [ "LP", "45 RPM" ]
+    release["formats"] = formats.first(1)
+    explicit = provider_for(release, "explicit").release_details(release_id: 9_000_001_337)
+    assert_equal "45 RPM", explicit.fetch(:playback_speed)
+  end
+
+  test "preserves only valid release date precision" do
+    dates = {
+      "1995-03-17" => "1995-03-17", "1995-03" => "1995-03", "1995-00-00" => "1995", "1995" => "1995",
+      "1995-02-29" => "1994", "0000-00-00" => "1994", "1995-25-00" => "1994", "May 1995" => "1994"
+    }
+    dates.each.with_index do |(date, expected), index|
+      provider = provider_for({ "id" => 9_000_001_337, "title" => "Wind & Wire", "released" => date, "year" => 1994 }, "date-#{index}")
+
+      result = provider.release_details(release_id: 9_000_001_337)
+
+      assert_equal expected, result.fetch(:date)
+      assert_equal expected.first(4), result.fetch(:year)
+    end
+  end
+
+  test "rejects an explicitly non-vinyl release in a vinyl collection" do
+    collection = Collection.new(preset: :vinyl)
+    [ "CD", "File" ].each do |name|
+      provider = provider_for({ "id" => 9_000_001_337, "title" => "Wind & Wire", "formats" => [ { "name" => name, "qty" => "1" } ] }, name)
+
+      assert_raises(Discogs::InvalidQuery) { provider.release_details(release_id: 9_000_001_337, collection:) }
+    end
+    unknown = provider_for({ "id" => 9_000_001_337, "title" => "Wind & Wire", "formats" => [ { "name" => "Box Set" } ] })
+
+    assert_not unknown.release_details(release_id: 9_000_001_337, collection:).key?(:catalog_format)
+  end
+
+  test "handles a missing release and rejects invalid IDs or malformed exact responses" do
+    provider = provider_for(nil)
+    assert_raises(Discogs::InvalidQuery) { provider.release_details(release_id: "1/2") }
+    assert_nil provider.request
+    assert_nil provider.release_details(release_id: 9_000_001_337)
+
+    bad_payloads = [ [], { "id" => 9_000_001_338, "title" => "Other Release" }, { "id" => 9_000_001_337 },
+                     { "id" => 9_000_001_337, "title" => "Unusable\u0000title" } ]
+    bad_payloads.each.with_index do |payload, index|
+      provider = provider_for(payload, "malformed-#{index}")
+
+      assert_raises(Discogs::Unavailable) { provider.release_details(release_id: 9_000_001_337) }
+    end
+  end
+
+  test "omits aggregate metadata that cannot fit the editor fields" do
+    track = { "position" => "A1", "title" => "a" * 500 }
+    provider = provider_for({
+      "id" => 9_000_001_337, "title" => "Wind & Wire",
+      "country" => "a" * 501, "genres" => [ "a" * 300, "b" * 300 ], "tracklist" => Array.new(25, track)
+    })
+
+    details = provider.release_details(release_id: 9_000_001_337)
+
+    assert_not details.key?(:country)
+    assert_not details.key?(:genres)
+    assert_not details.key?(:tracklist)
+  end
+
   test "fetches a later page and retains every physical pressing on it" do
     rows = (1..Discogs::PAGE_SIZE).map do |id|
       { "id" => id, "type" => "release", "title" => "River Glass - Pressing #{id}", "format" => [ "Vinyl" ] }

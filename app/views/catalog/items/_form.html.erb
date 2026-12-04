@@ -1,6 +1,7 @@
 <% lookup_data = collection.music? ? {
   controller: "music-lookup", music_lookup_url_value: my_music_lookup_path,
   music_lookup_new_item_value: item.new_record?, music_lookup_collection_id_value: collection.id.to_s,
+  music_lookup_vinyl_value: collection.vinyl?,
   action: "change->music-lookup#updateCoverArtPreview"
 } : {} %>
 <% format_picker = collection.music? || collection.effective_format_choices.any? %>
@@ -27,7 +28,7 @@
         </div>
       <% end %>
       <div class="field">
-        <%= form.label :year %>
+        <%= form.label :year, collection.vinyl? ? "Release year" : "Year" %>
         <%= form.number_field :year, min: 1, max: 9_999 %>
       </div>
       <div class="field">
@@ -56,6 +57,12 @@
           <%= form.text_field :discogs_release_id, inputmode: "numeric", maxlength: Item::DISCOGS_RELEASE_ID_MAX_LENGTH,
                 aria: { describedby: "discogs-release-id-help" } %>
           <p class="field-help" id="discogs-release-id-help">Use the number after <code>/release/</code> in the Discogs link.</p>
+        </div>
+      <% end %>
+      <% if collection.vinyl? %>
+        <div class="field">
+          <%= form.label :musicbrainz_release_id, "MusicBrainz release ID" %>
+          <%= form.text_field :musicbrainz_release_id, maxlength: 36, spellcheck: false %>
         </div>
       <% end %>
       <%= render "custom_fields", item: item, collection: collection %>

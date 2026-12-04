@@ -1,5 +1,6 @@
 <% rows = collection.schema_fields.each_with_index.to_a %>
 <% archived_rows, active_rows = rows.partition { |field, _index| field["archived"] && field["key"].present? } %>
+<% field_label = collection.vinyl? ? "record fields" : "custom fields" %>
 <section class="schema-builder" aria-labelledby="schema-builder-heading" data-controller="schema-fields"
          data-schema-fields-next-index-value="<%= rows.size %>"
          data-schema-fields-max-active-value="<%= Collection::MAX_ACTIVE_FIELDS %>"
@@ -7,15 +8,15 @@
   <%= hidden_field_tag "collection[schema_fields_present]", "1", id: nil %>
 
   <div class="schema-builder-heading">
-    <h2 id="schema-builder-heading">Custom fields</h2>
+    <h2 id="schema-builder-heading"><%= field_label.capitalize %></h2>
     <button type="button" class="button" hidden data-schema-fields-target="addButton" data-action="schema-fields#add">Add field</button>
   </div>
-  <p class="field-help">Add details specific to this collection. A field’s type is fixed after it is saved. Archiving hides a field and keeps its values.</p>
+  <p class="field-help"><% if collection.vinyl? %>Standard record fields are included. <% end %>Add details specific to this collection. A field’s type is fixed after it is saved. Archiving hides a field and keeps its values.</p>
 
-  <p class="schema-builder-empty field-help" <%= "hidden" if active_rows.any? %> data-schema-fields-target="empty">There are no active custom fields.</p>
-  <ul class="schema-builder-list" role="list" aria-label="Active custom fields" <%= "hidden" if active_rows.empty? %> data-schema-fields-target="activeList">
+  <p class="schema-builder-empty field-help" <%= "hidden" if active_rows.any? %> data-schema-fields-target="empty">There are no active <%= field_label %>.</p>
+  <ul class="schema-builder-list" role="list" aria-label="Active <%= field_label %>" <%= "hidden" if active_rows.empty? %> data-schema-fields-target="activeList">
     <% active_rows.each do |field, index| %>
-      <%= render "schema_field", field: field, index: index %>
+      <%= render "schema_field", field: field, index: index, standard: collection.vinyl_standard_field?(field["key"]) %>
     <% end %>
   </ul>
 
@@ -24,7 +25,7 @@
     <h3 id="schema-archives-heading">Archived fields</h3>
     <ul class="schema-builder-list" role="list" aria-labelledby="schema-archives-heading" data-schema-fields-target="archivedList">
       <% archived_rows.each do |field, index| %>
-        <%= render "schema_field", field: field, index: index %>
+        <%= render "schema_field", field: field, index: index, standard: collection.vinyl_standard_field?(field["key"]) %>
       <% end %>
     </ul>
   </section>

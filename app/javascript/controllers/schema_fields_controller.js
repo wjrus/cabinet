@@ -85,8 +85,10 @@ export default class extends Controller {
   refresh() {
     const active = Array.from(this.activeListTarget.children)
     const archives = Array.from(this.archivedListTarget.children)
-    const activeFull = active.length >= this.maxActiveValue
-    const totalFull = active.length + archives.length >= this.maxTotalValue
+    const activeCustomCount = active.filter(isCustom).length
+    const archivedCustomCount = archives.filter(isCustom).length
+    const activeFull = activeCustomCount >= this.maxActiveValue
+    const totalFull = activeCustomCount + archivedCustomCount >= this.maxTotalValue
 
     this.emptyTarget.hidden = active.length > 0
     this.activeListTarget.hidden = active.length === 0
@@ -109,7 +111,7 @@ export default class extends Controller {
     for (const row of archives) {
       for (const button of row.querySelectorAll("[data-schema-move]")) button.hidden = true
       this.updateRow(row, true)
-      row.querySelector("[data-schema-archive-button]").disabled = activeFull
+      row.querySelector("[data-schema-archive-button]").disabled = activeFull && isCustom(row)
     }
   }
 
@@ -150,6 +152,10 @@ export default class extends Controller {
   announce(message) {
     this.announcementTarget.textContent = message
   }
+}
+
+function isCustom(row) {
+  return !row.hasAttribute("data-schema-standard")
 }
 
 function fieldName(row) {

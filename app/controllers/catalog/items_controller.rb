@@ -37,13 +37,14 @@ module Catalog
     def save_item(view, notice)
       attributes = params.expect(item: [
         :title, :creator, :format, :custom_format, :year, :barcode, :source_url, :description, :private_notes, :tracklist,
-        :discogs_release_id, :cover_art_mbid, :public_cover_art, :cover, :back_cover, :remove_cover, :remove_back_cover,
+        :discogs_release_id, :musicbrainz_release_id, :cover_art_mbid, :public_cover_art, :cover, :back_cover, :remove_cover, :remove_back_cover,
         { field_values: @collection.active_fields.pluck("key") }
       ])
       if attributes[:format] == MusicFormat::CUSTOM && !@collection.music? && @collection.effective_format_choices.any?
         attributes[:format] = attributes[:custom_format].to_s
       end
       attributes = attributes.except(:discogs_release_id, :cover_art_mbid, :public_cover_art) unless @collection.music?
+      attributes.delete(:musicbrainz_release_id) unless @collection.vinyl?
       @item.assign_attributes(attributes.except(:custom_format, :field_values, :cover, :back_cover, :remove_cover, :remove_back_cover))
       if @item.cover_art_mbid.blank? || (@item.will_save_change_to_cover_art_mbid? && !attributes.key?(:public_cover_art))
         @item.public_cover_art = false

@@ -69,6 +69,22 @@ class MusicBrainzTest < ActiveSupport::TestCase
     assert_includes query, 'format:"Cassette"'
   end
 
+  test "keeps the known date precision and counts vinyl discs separately from bundled media" do
+    vinyl = Collection.new(preset: :vinyl)
+    release = {
+      "id" => RELEASE_ID, "title" => "Sample double album", "date" => "1995-05",
+      "media" => [ { "format" => '12" Vinyl' }, { "format" => '12" Vinyl' }, { "format" => "CD" } ],
+      "disambiguation" => "Deluxe edition"
+    }
+    provider = provider_for("releases" => [ release ])
+
+    result = provider.search(title: "Sample album", collection: vinyl).fetch(:releases).sole
+
+    assert_equal [ "1995", "1995-05", "12″ Vinyl", "2", "Deluxe edition" ],
+      result.values_at(:year, :date, :catalog_format, :disc_count, :disambiguation)
+    assert_not result.key?(:playback_speed)
+  end
+
   test "rejects empty and malformed lookup terms before contacting the provider" do
     provider = provider_for({})
     assert_raises(MusicBrainz::InvalidQuery) { provider.search(title: "  ") }

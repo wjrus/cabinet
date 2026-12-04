@@ -54,6 +54,9 @@
       <% if @item.discogs_release_id.present? && !discogs_preview %>
         <p><%= link_to "Data provided by Discogs", discogs_release_url(@item), rel: "noopener noreferrer" %></p>
       <% end %>
+      <% if @item.musicbrainz_release_id.present? %>
+        <p><%= link_to "View MusicBrainz release", "#{MusicBrainz::BASE_URL}/release/#{@item.musicbrainz_release_id}", rel: "noopener noreferrer" %></p>
+      <% end %>
       <% if @item.tracks.any? %>
         <section class="tracklist" aria-labelledby="tracklist-heading">
           <h2 id="tracklist-heading">Tracklist</h2>
