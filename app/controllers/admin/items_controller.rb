@@ -40,7 +40,7 @@ module Admin
         :discogs_release_id, :cover_art_mbid, :public_cover_art, :cover, :back_cover, :remove_cover, :remove_back_cover,
         { field_values: @collection.active_fields.pluck("key") }
       ])
-      if attributes[:format] == MusicFormat::CUSTOM && (@collection.music? || @collection.effective_format_choices.any?)
+      if attributes[:format] == MusicFormat::CUSTOM && !@collection.music? && @collection.effective_format_choices.any?
         attributes[:format] = attributes[:custom_format].to_s
       end
       attributes = attributes.except(:discogs_release_id, :cover_art_mbid, :public_cover_art) unless @collection.music?

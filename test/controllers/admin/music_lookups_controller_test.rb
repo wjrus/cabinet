@@ -43,15 +43,34 @@ class Admin::MusicLookupsControllerTest < ActionDispatch::IntegrationTest
     contact = ENV["MUSICBRAINZ_CONTACT"]
     sign_in_for_cover
     ENV["MUSICBRAINZ_CONTACT"] = "metadata@example.org"
+    collection = Collection.create!(name: "Sample discs", preset: :compact_disc)
     file = Rack::Test::UploadedFile.new(StringIO.new(+"synthetic invalid image"), "image/jpeg", original_filename: "cover-photo")
 
-    post admin_music_lookup_path, params: { music_lookup: { cover: file } }, headers: { "Accept" => "application/json" }
+    post admin_music_lookup_path, params: { music_lookup: { cover: file, collection_id: collection.id } }, headers: { "Accept" => "application/json" }
 
     assert_response :unprocessable_content
     assert_equal "The cover photo must be a JPEG, PNG or WebP image.", response.parsed_body["error"]
     assert_equal "no-store", response.headers["Cache-Control"]
   ensure
     ENV["MUSICBRAINZ_CONTACT"] = contact
+  end
+
+  test "searches fail before requesting a provider if the format conflicts with the collection" do
+    sign_in_for_cover
+    records = Collection.create!(name: "Sample records", preset: :vinyl)
+    discs = Collection.create!(name: "Sample discs", preset: :compact_disc)
+
+    post admin_music_lookup_path, params: { music_lookup: {
+      provider: "discogs", collection_id: records.id, title: "Sample release", format: "CD"
+    } }, as: :json
+
+    assert_response :unprocessable_content
+    assert_equal "Choose a physical format for this collection.", response.parsed_body["error"]
+
+    post admin_music_lookup_path, params: { music_lookup: { collection_id: discs.id, barcode: "042526000010", format: "7″ Vinyl" } }, as: :json
+
+    assert_response :unprocessable_content
+    assert_equal "Choose a physical format for this collection.", response.parsed_body["error"]
   end
 
   private

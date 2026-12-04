@@ -7,11 +7,8 @@ class DiscogsCollectionImport
   MAX_ROWS = 10_000
   REQUIRED_HEADERS = %w[title format release_id].freeze
   LOOKUP_HEADERS = (REQUIRED_HEADERS + [ "artist", "label", "catalog#", "released", "country", "barcode" ]).freeze
-  FORMAT_NAMES = {
-    "lp" => "Vinyl", "ep" => "Vinyl", "vinyl" => "Vinyl", "shellac" => "Shellac",
-    "cd" => "CD", "cdr" => "CD-R", "cd-r" => "CD-R", "sacd" => "SACD", "minidisc" => "MiniDisc",
-    "cass" => "Cassette", "cassette" => "Cassette", "8-track cartridge" => "8-track", "8-track" => "8-track",
-    "reel-to-reel" => "Reel-to-reel", "flexi" => "Flexi-disc"
+  MEDIUM_ALIASES = {
+    "lp" => "Vinyl", "vinyl" => "Vinyl", "cd" => "CD", "cdr" => "CD-R", "cd-r" => "CD-R", "sacd" => "SACD"
   }.freeze
   VINYL_SIZES = Discogs::VINYL_SIZES.invert.freeze
 
@@ -24,17 +21,20 @@ class DiscogsCollectionImport
     counts = { created: 0, existing: 0, skipped: skipped }
 
     @collection.with_lock do
-      raise Invalid, "Choose a Music collection for this import." unless @collection.music?
+      raise Invalid, "Choose a Vinyl or Compact Disc collection for this import." unless @collection.music?
 
       remaining = @collection.items.where(discogs_release_id: entries.pluck(:discogs_release_id))
         .group(:discogs_release_id).count
       fields = @collection.active_fields.index_by { |field| field.fetch("key") }
       entries.each do |entry|
+        format = catalog_format(entry.fetch(:format))
         release_id = entry.fetch(:discogs_release_id)
-        if remaining.fetch(release_id, 0).positive?
+        if format.nil?
+          counts[:skipped] += 1
+        elsif remaining.fetch(release_id, 0).positive?
           remaining[release_id] -= 1
           counts[:existing] += 1
-        elsif create_item(entry, fields)
+        elsif create_item(entry.merge(format: format), fields)
           counts[:created] += 1
         else
           counts[:skipped] += 1
@@ -94,14 +94,11 @@ class DiscogsCollectionImport
       format = text(row["format"])
       return unless release_id && Discogs::RELEASE_ID.match?(release_id) && title && title.length <= 240 && format
 
-      format_names = format.split(/\s+\+\s+/).filter_map { |medium| format_name(medium) }.uniq
-      return if format_names.empty?
-
       {
         title: title,
         creator: text(row["artist"]).to_s,
         year: text(row["released"]).to_s[/\A([1-9][0-9]{3})(?:\z|-)/, 1],
-        format: format_names.join(" + "),
+        format: format,
         discogs_release_id: release_id,
         barcode: barcode(row["barcode"]),
         field_values: {
@@ -111,18 +108,30 @@ class DiscogsCollectionImport
       }
     end
 
-    def format_name(medium)
-      name, *details = medium.split(",").map(&:strip)
-      name = name.to_s.sub(/\A[0-9]+\s*[x×]\s*/i, "")
-      return VINYL_SIZES[name] if VINYL_SIZES.key?(name)
+    def catalog_format(format)
+      media = format.split(/\s+\+\s+/).map do |part|
+        name, *descriptions = part.split(",").map(&:strip)
+        [ name.to_s.sub(/\A[0-9]+\s*[x×]\s*/i, ""), descriptions ]
+      end
+      matching = media.filter_map do |name, descriptions|
+        medium = VINYL_SIZES[name] || MEDIUM_ALIASES.fetch(name.downcase, name)
+        # A release classification such as Box Set is not a physical medium.
+        next if MusicFormat::COMPACT_DISC_TYPES.include?(medium)
 
-      type = name.downcase
-      mapped = FORMAT_NAMES[type]
-      return "78 RPM Shellac" if mapped == "Shellac" && details.include?("78 RPM")
-      return VINYL_SIZES.values_at(*details).compact.first || mapped if mapped == "Vinyl"
-      return mapped if mapped
+        [ medium, [ name, *descriptions ] ] if @collection.allows_music_format?(medium)
+      end
+      return if matching.empty?
 
-      name if Discogs::PHYSICAL_FORMATS.include?(type)
+      release_descriptions = media.flat_map do |name, descriptions|
+        case name.downcase
+        when "box set" then [ name, *descriptions ]
+        when "all media" then descriptions
+        else []
+        end
+      end
+      matching.filter_map do |medium, descriptions|
+        @collection.catalog_music_format(medium, descriptions: descriptions + release_descriptions)
+      end.first.to_s
     end
 
     def barcode(value)

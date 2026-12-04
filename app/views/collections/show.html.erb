@@ -16,7 +16,7 @@
 </header>
 <section class="shell content-section collection-results" aria-label="Collection items">
   <% if @collection.items_count.positive? %>
-    <%= render "shared/item_filters", listing: @listing, destination: collection_path(@collection.slug) %>
+    <%= render "shared/item_filters", collection: @collection, listing: @listing, destination: collection_path(@collection.slug) %>
   <% end %>
   <% if @listing.items.any? %>
     <div class="item-grid">

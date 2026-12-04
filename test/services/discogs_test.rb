@@ -106,6 +106,56 @@ class DiscogsTest < ActiveSupport::TestCase
     assert_equal [ "32" ], provider.search(title: "River Glass", format: "7″ Vinyl").fetch(:releases).pluck(:id)
   end
 
+  test "vinyl collection searches exclude CDs and distinguish unmapped multi-size releases" do
+    collection = Collection.new(preset: :vinyl)
+    rows = [
+      release(31, [ "CD", "Album" ]),
+      release(32, [ "Vinyl", "LP", "Album" ]),
+      release(33, [ "Vinyl", '7"', '12"', "LP" ]),
+      release(34, [ "CD", "Vinyl", '10"', "EP" ])
+    ]
+    provider = provider_for({ "results" => rows })
+
+    releases = provider.search(title: "River Glass", collection: collection).fetch(:releases)
+
+    assert_equal "Vinyl", URI.decode_www_form(provider.request.uri.query).to_h.fetch("format")
+    assert_equal %w[32 33 34], releases.pluck(:id)
+    assert_equal [ "12″ Vinyl", nil, "10″ Vinyl" ], releases.pluck(:catalog_format)
+    assert_equal '7" Vinyl + 12" Vinyl', releases.second.fetch(:format)
+  end
+
+  test "vinyl size lookup omits LPs without a matching size and leaves ambiguous vinyl open for review" do
+    collection = Collection.new(preset: :vinyl)
+    rows = [ release(32, [ "Vinyl", "LP" ]), release(33, [ "Vinyl", '7"', '12"', "LP" ]), release(34, [ "Vinyl" ]) ]
+    provider = provider_for({ "results" => rows })
+
+    releases = provider.search(title: "River Glass", format: "7″ Vinyl", collection: collection).fetch(:releases)
+
+    assert_equal %w[33 34], releases.pluck(:id)
+    assert_equal [ "7″ Vinyl", nil ], releases.pluck(:catalog_format)
+  end
+
+  test "compact disc lookup keeps pressed and recordable editions and maps the CD type" do
+    collection = Collection.new(preset: :compact_disc)
+    rows = [
+      release(31, [ "Vinyl", "LP", "Album" ]),
+      release(32, [ "CDr", "EP" ]),
+      release(33, [ "CD", "Album", "Compilation" ]),
+      release(34, [ "CD", "Cassette", "Box Set" ]),
+      release(35, [ "SACD", "Hybrid" ])
+    ]
+    provider = provider_for({ "results" => rows, "pagination" => { "pages" => 3 } })
+
+    result = provider.search(barcode: "042526000010", collection: collection, page: 2)
+    releases = result.fetch(:releases)
+
+    assert_not URI.decode_www_form(provider.request.uri.query).to_h.key?("format")
+    assert_equal %w[32 33 34 35], releases.pluck(:id)
+    assert_equal [ "CD-R", "CD", "CD + Cassette", "SACD" ], releases.pluck(:format)
+    assert_equal [ "EP", "Compilation", "Box Set", "Other CD" ], releases.pluck(:catalog_format)
+    assert_equal 3, result.fetch(:next_page)
+  end
+
   test "an exact barcode takes priority and retains its leading zero" do
     provider = provider_for({ "results" => [] })
     assert_empty provider.search(title: "Ignored", barcode: "0 42526-00001 0").fetch(:releases)
@@ -143,6 +193,10 @@ class DiscogsTest < ActiveSupport::TestCase
   end
 
   private
+    def release(id, tags)
+      { "id" => id, "type" => "release", "title" => "River Glass - Pressing #{id}", "format" => tags }
+    end
+
     def provider_for(response)
       TestProvider.new(response, lock_path: File.join(@directory, "rate-limit"))
     end

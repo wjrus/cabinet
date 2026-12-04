@@ -10,5 +10,10 @@
         class: ["button", ("selected" if @collection.preset == preset)], aria: { current: ("page" if @collection.preset == preset) } %>
     <% end %>
   </div>
+  <% if @collection.vinyl? %>
+    <p class="field-help">Catalog 12″, 10″, and 7″ records.</p>
+  <% elsif @collection.compact_disc? %>
+    <p class="field-help">Catalog CD albums, EPs, singles, compilations, and box sets.</p>
+  <% end %>
   <%= render "form", collection: @collection %>
 </div>

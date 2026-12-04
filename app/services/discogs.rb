@@ -23,7 +23,7 @@ class Discogs
   }.freeze
   VINYL_SIZES = { "7″ Vinyl" => '7"', "10″ Vinyl" => '10"', "12″ Vinyl" => '12"' }.freeze
   PHYSICAL_FORMATS = (
-    FORMAT_FILTERS.values + [
+    FORMAT_FILTERS.values | MusicFormat::COMPACT_DISC_MEDIA | [
       "Vinyl", "Acetate", "Flexi-disc", "Lathe Cut", "Cylinder", "DAT", "DCC", "DVD", "DVDr",
       "Laserdisc", "HD DVD", "Blu-ray", "Blu-ray-R", "VHS", "Betamax"
     ]
@@ -44,10 +44,10 @@ class Discogs
     @lock_path = lock_path
   end
 
-  def search(title: nil, creator: nil, catalog_number: nil, barcode: nil, format: nil, page: 1)
+  def search(title: nil, creator: nil, catalog_number: nil, barcode: nil, format: nil, page: 1, collection: nil)
     page = search_page(page)
     fields = search_fields(title:, creator:, catalog_number:, barcode:)
-    provider_format = format_filter(format)
+    provider_format = format_filter(format, collection)
     fields[:format] = provider_format if provider_format
     uri = URI(SEARCH_URL)
     uri.query = URI.encode_www_form(fields.merge(type: "release", page: page, per_page: PAGE_SIZE))
@@ -57,7 +57,7 @@ class Discogs
     raise Unavailable unless rows.is_a?(Array)
 
     releases = rows.first(PAGE_SIZE).grep(Hash).filter_map do |row|
-      release_result(row, provider_format, VINYL_SIZES[format])
+      release_result(row, provider_format, format, collection)
     end
     pages = response["pagination"]["pages"] if response["pagination"].is_a?(Hash)
     next_page = page + 1 if pages.is_a?(Integer) && page < pages && page < MAX_PAGE
@@ -90,8 +90,14 @@ class Discogs
       fields
     end
 
-    def format_filter(format)
+    def format_filter(format, collection)
+      # Discogs accepts one format. Filter CDs and CDrs together when normalizing results.
+      return "Vinyl" if format.blank? && collection&.vinyl?
       return if format.blank?
+
+      if collection && !collection.allows_music_format?(format)
+        raise InvalidQuery, "Choose a physical format for this collection."
+      end
       return "Vinyl" if MusicFormat.vinyl_sleeve?(format)
 
       FORMAT_FILTERS.fetch(format) { raise InvalidQuery, "Choose a listed physical format or search all formats." }
@@ -153,7 +159,7 @@ class Discogs
       body
     end
 
-    def release_result(row, selected_format, selected_size)
+    def release_result(row, selected_format, format_choice, collection)
       id = row["id"].to_s
       heading = string(row["title"])
       return unless row["type"] == "release" && RELEASE_ID.match?(id) && heading
@@ -162,9 +168,20 @@ class Discogs
       media = tags.select { |tag| PHYSICAL_FORMATS.include?(tag.downcase) }
       return if media.empty? || (selected_format && media.none? { |medium| medium.casecmp?(selected_format) })
 
+      selected_size = VINYL_SIZES[format_choice]
       sizes = tags & VINYL_SIZES.values
       return if selected_size && sizes.any? && !sizes.include?(selected_size)
 
+      formats = media.flat_map { |medium| display_formats(medium, sizes) }.uniq
+      descriptions = tags - media - sizes
+      if collection
+        matches = formats.select { |format| collection.allows_music_format?(format) }
+        return if matches.empty?
+
+        matches &= [ "#{selected_size} Vinyl" ] if selected_size && sizes.include?(selected_size)
+        catalog_formats = matches.filter_map { |format| collection.catalog_music_format(format, descriptions: descriptions) }.uniq
+        return if selected_size && catalog_formats.any? && catalog_formats.exclude?(format_choice)
+      end
       artist, separator, title = heading.partition(" - ")
       year = row["year"].to_s[/\A[1-9][0-9]{3}\z/]
       {
@@ -174,16 +191,17 @@ class Discogs
         year: year,
         date: year,
         country: string(row["country"]),
-        format: media.map { |medium| display_format(medium, sizes) }.uniq.join(" + "),
-        disambiguation: (tags - media - sizes).join(", ").presence,
+        format: formats.join(" + "),
+        catalog_format: (catalog_formats.first if catalog_formats&.one?),
+        disambiguation: descriptions.join(", ").presence,
         label: strings(row["label"]).join(", ").presence,
         catalog_number: string(row["catno"]),
         source_url: "#{RELEASE_URL}/#{id}"
       }.compact
     end
 
-    def display_format(medium, sizes)
-      return "#{sizes.first} Vinyl" if medium.casecmp?("Vinyl") && sizes.one?
+    def display_formats(medium, sizes)
+      return sizes.map { |size| "#{size} Vinyl" } if medium.casecmp?("Vinyl") && sizes.any?
 
       { "cdr" => "CD-R", "minidisc" => "MiniDisc", "reel-to-reel" => "Reel-to-reel" }.fetch(medium.downcase, medium)
     end

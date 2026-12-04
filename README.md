@@ -14,13 +14,13 @@ For Google administrator sign-in, set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`
 
 For password sign-in without Google configured, run `bin/rails catalog:admin EMAIL=alice@example.org` and enter a password when prompted.
 
-Start `bin/dev`, then sign in at [localhost:3000/admin](http://localhost:3000/admin). Create a collection with the Music, Books, or General preset. On a published collection, the signed-in owner can use **Add item** directly. The public page only lists collections you publish. Custom fields and descriptions are public when a collection is published. The separate **Private notes** field stays in admin.
+Start `bin/dev`, then sign in at [localhost:3000/admin](http://localhost:3000/admin). Create a Vinyl, Compact Disc, Books, or General collection. On a published collection, the signed-in owner can use **Add item** directly. The public page only lists collections you publish. Custom fields and descriptions are public when a collection is published. The separate **Private notes** field stays in admin.
 
-Use **Item fields** in a collection’s settings to edit its format choices and build its custom schema. Custom fields support text, numbers, dates, and lists of choices. Rename or reorder fields as the collection evolves. Archive an unused field to hide it, and restore it later to recover its saved values.
+Use **Item fields** in a collection’s settings to build its custom schema. Books and General collections also support editable format choices. Custom fields support text, numbers, dates, and lists of choices. Rename or reorder fields as the collection evolves. Archive an unused field to hide it, and restore it later to recover its saved values.
 
 ## Physical music and audio
 
-- A Music collection can mix records, discs, and tapes. Choose each item's format when cataloging it, or enter another physical format.
+- Vinyl collections organize records by 12″, 10″, or 7″ size. Compact Disc collections organize releases by type, including albums, EPs, singles, compilations, and box sets.
 
 - Choose or take separate front and back cover photos. For automatic cropping, keep all four sleeve edges visible against a contrasting surface. Cabinet automatically straightens and selects vinyl sleeve photos when it detects four clear edges. Use **Adjust crop** to move corners and choose a different crop, or keep the original. Cabinet stores an optimized, metadata-stripped image.
 - Enter barcodes manually or use the camera scanner. Camera scanning needs browser permission and a secure context such as HTTPS or localhost. It reads barcodes locally.
@@ -32,7 +32,7 @@ Use **Item fields** in a collection’s settings to edit its format choices and 
 
 ## Import and export
 
-- Request a **Collection** CSV from Discogs, then choose **Import Discogs CSV** in your Cabinet Music collection. Cabinet keeps the Discogs release ID for each physical copy and skips digital releases. Re-importing adds only missing copies. [Discogs export instructions](https://support.discogs.com/hc/en-us/articles/360007331534-How-Does-The-Collection-Feature-Work)
+- Request a **Collection** CSV from Discogs, then choose **Import Discogs CSV** in a Vinyl or Compact Disc collection. The same file can be used for both collections. Each import picks out matching copies and keeps their Discogs release IDs. Re-importing adds only missing copies. [Discogs export instructions](https://support.discogs.com/hc/en-us/articles/360007331534-How-Does-The-Collection-Feature-Work)
 - Choose **Export CSV** to download a collection’s item data and active custom fields. Private notes are optional. The export contains catalog data and release references, while the deployment runbook covers database and media backups.
 
 ## Checks and deployment

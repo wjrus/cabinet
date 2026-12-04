@@ -3,10 +3,8 @@
 <% label = local_assigns.fetch(:label, "#{side.to_s.capitalize} cover photo") %>
 <% current_photo = side == :back ? item.back_cover : item.cover %>
 <% square = !!local_assigns[:square] %>
-<% format_field = local_assigns[:format_field] %>
 <div class="cover-input" data-controller="cover" data-cover-auto-select-value="<%= square %>"
-     <% if format_field %>data-cover-format-field-value="<%= format_field %>"<% end %>
-     data-action="turbo:before-cache@document->cover#beforeCache<%= " change@document->cover#syncFormat" if format_field %>">
+     data-action="turbo:before-cache@document->cover#beforeCache">
   <%= form.label attachment, label %>
   <% if item.persisted? && current_photo.attached? %>
     <% thumbnail = side == :back ? cover_asset_path(item, size: :thumb, side: :back) : cover_asset_path(item, size: :thumb) %>
@@ -16,7 +14,7 @@
   <% help_id = form.field_id(attachment, :help) %>
   <p id="<%= help_id %>" class="cover-input-help">
     Choose a JPEG, PNG, or WebP image up to 15 MB.
-    <span data-cover-target="vinylHelp" <%= "hidden" unless square %>>For automatic cropping, include all four edges of the cover against a contrasting background.</span>
+    <% if square %>For automatic cropping, include all four edges of the cover against a contrasting background.<% end %>
   </p>
   <div class="cover-input-actions">
     <%= form.file_field attachment, accept: "image/jpeg,image/png,image/webp", aria: { describedby: help_id }, data: { cover_target: "file", action: "change->cover#choosePhoto" } %>

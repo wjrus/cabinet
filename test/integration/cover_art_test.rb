@@ -8,7 +8,7 @@ class CoverArtTest < ActionDispatch::IntegrationTest
 
   setup do
     @admin = CatalogAccount.create!(email: "cover-art-admin@example.org", password: PASSWORD)
-    @collection = Collection.create!(name: "Synthetic cover art collection", visibility: :public, preset: :music)
+    @collection = Collection.create!(name: "Synthetic cover art collection", visibility: :public, preset: :vinyl)
   end
 
   test "shows saved art to an admin before requiring public display opt-in" do

@@ -27,7 +27,7 @@
     </div>
 
     <article class="detail-notes">
-      <% details = [["Format", @item.format], ["Year", @item.year], ["Barcode", @item.barcode]] %>
+      <% details = [[collection_format_label(@collection), @item.format], ["Year", @item.year], ["Barcode", @item.barcode]] %>
       <% @collection.active_fields.each { |field| details << [field.fetch("label"), @item.field_values[field.fetch("key")]] } %>
       <% if details.any? { |_, value| value.present? } %>
         <dl class="item-details">

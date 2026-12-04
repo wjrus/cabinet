@@ -1,11 +1,14 @@
-<% choices = item.collection.effective_format_choices %>
-<% custom_format = item.format.presence if choices.exclude?(item.format) %>
+<% collection = item.collection %>
+<% custom_format = item.format.presence if !collection.music? && collection.effective_format_choices.exclude?(item.format) %>
+<% label = collection_format_label(collection) %>
 <div class="field music-format">
-  <%= form.label :format %>
-  <%= form.select :format, collection_format_options(choices, custom_format ? MusicFormat::CUSTOM : item.format),
-        include_blank: "Choose a format" %>
-  <div class="field music-format-custom">
-    <%= form.label :custom_format, "Other physical format" %>
-    <%= form.text_field :custom_format, value: custom_format, maxlength: 160 %>
-  </div>
+  <%= form.label :format, label %>
+  <%= form.select :format, collection_format_options(collection, custom_format ? MusicFormat::CUSTOM : item.format),
+        include_blank: "Choose a #{label.downcase}" %>
+  <% unless collection.music? %>
+    <div class="field music-format-custom">
+      <%= form.label :custom_format, "Other physical format" %>
+      <%= form.text_field :custom_format, value: custom_format, maxlength: 160 %>
+    </div>
+  <% end %>
 </div>

@@ -27,7 +27,7 @@ module Admin
     end
 
     def update
-      attributes = collection_params
+      attributes = collection_params.except(:preset)
       if @collection.with_lock { @collection.update(attributes) }
         redirect_to admin_collection_path(@collection), notice: "Collection updated.", status: :see_other
       else

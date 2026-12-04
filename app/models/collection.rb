@@ -6,15 +6,19 @@ class Collection < ApplicationRecord
   MAX_FIELD_OPTIONS = 40
   MAX_OPTION_LENGTH = 120
   MAX_FORMAT_CHOICES = 24
+  MUSIC_PRESETS = %w[vinyl compact_disc].freeze
+  RELEASE_FIELDS = { "label" => "Label", "catalog_number" => "Catalog number", "country" => "Country", "pressing" => "Pressing" }.freeze
   PRESET_FIELDS = {
-    "music" => { "label" => "Label", "catalog_number" => "Catalog number", "country" => "Country", "pressing" => "Pressing" },
+    "vinyl" => RELEASE_FIELDS,
+    "compact_disc" => RELEASE_FIELDS,
     "books" => { "publisher" => "Publisher", "isbn" => "ISBN", "edition" => "Edition" }
   }.freeze
 
   has_many :items, dependent: :destroy, inverse_of: :collection
 
   enum :visibility, { private: "private", public: "public" }, prefix: true, validate: true
-  enum :preset, { general: "general", music: "music", books: "books" }, validate: true
+  enum :preset, { vinyl: "vinyl", compact_disc: "compact_disc", books: "books", general: "general" }, validate: true
+  scope :music, -> { where(preset: MUSIC_PRESETS) }
 
   normalizes :name, with: ->(name) { name.strip }
   normalizes :slug, with: ->(slug) { slug.strip.downcase }
@@ -52,8 +56,28 @@ class Collection < ApplicationRecord
     schema_fields.reject { |field| field["archived"] }
   end
 
+  def music?
+    MUSIC_PRESETS.include?(preset)
+  end
+
   def effective_format_choices
-    format_choices || (music? ? MusicFormat::MUSICBRAINZ_BY_CHOICE.keys : [])
+    return MusicFormat::VINYL_SIZES.keys if vinyl?
+    return MusicFormat::COMPACT_DISC_TYPES if compact_disc?
+
+    format_choices || []
+  end
+
+  def allows_music_format?(format)
+    return MusicFormat::VINYL_MEDIA.include?(format.to_s.tr('"', "″")) if vinyl?
+
+    compact_disc? && (MusicFormat::COMPACT_DISC_MEDIA.include?(format) || MusicFormat::COMPACT_DISC_TYPES.include?(format))
+  end
+
+  def catalog_music_format(format, descriptions: [])
+    return unless allows_music_format?(format)
+    return MusicFormat.vinyl_size(format, descriptions) if vinyl?
+
+    MusicFormat.compact_disc_type(format, descriptions)
   end
 
   def reload(...)

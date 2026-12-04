@@ -2,13 +2,13 @@ require "test_helper"
 
 class CollectionSchemaTest < ActiveSupport::TestCase
   test "legacy field definitions and music lookup keys remain active text fields" do
-    old = Collection.create!(name: "Sample record sleeves", preset: "music", field_definitions: [
+    old = Collection.create!(name: "Sample record sleeves", preset: "vinyl", field_definitions: [
       { "key" => "catalog_number", "label" => "Catalog number" }
     ])
     assert_equal [ "catalog_number" ], old.active_fields.pluck("key")
     assert_equal "text", old.active_fields.sole.fetch("kind")
 
-    fresh = Collection.create!(name: "More record sleeves", preset: "music")
+    fresh = Collection.create!(name: "Sample discs", preset: "compact_disc")
     assert_includes fresh.active_fields.pluck("key"), "catalog_number"
   end
 

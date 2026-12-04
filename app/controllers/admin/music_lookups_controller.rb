@@ -5,12 +5,13 @@ module Admin
         :release_id, :cover, :item_id, :artwork_musicbrainz_id, :artwork_discogs_id ])
       source = fields.delete(:provider).presence || "musicbrainz"
       query = fields.slice(:title, :creator, :catalog_number, :barcode, :format).to_h.symbolize_keys
+      collection = lookup_collection(fields[:collection_id])
       if fields.key?(:artwork_musicbrainz_id) || fields.key?(:artwork_discogs_id)
         mbid = CoverArtArchive.new.resolve(musicbrainz_id: fields[:artwork_musicbrainz_id], discogs_id: fields[:artwork_discogs_id])
         render json: { cover_art_mbid: mbid, cover_art_url: CoverArtArchive.image_url(mbid) }
       elsif source == "discogs"
-        result = Discogs.new.search(**query, page: fields[:page] || 1)
-        counts = pressing_counts(fields[:collection_id], result.fetch(:releases))
+        result = Discogs.new.search(**query, page: fields[:page] || 1, collection: collection)
+        counts = pressing_counts(collection, result.fetch(:releases))
         releases = result.fetch(:releases).map { |release| release.merge(copies: counts.fetch(release.fetch(:id), 0)) }
         render json: result.merge(provider: "discogs", releases:)
       elsif source != "musicbrainz"
@@ -20,9 +21,9 @@ module Admin
       elsif fields.key?(:cover) || fields.key?(:item_id)
         raise MusicBrainz::NotConfigured unless MusicBrainz.configured?
 
-        render json: MusicBrainz.new.search_cover(cover_phrases(fields), format: fields[:format])
+        render json: MusicBrainz.new.search_cover(cover_phrases(fields, collection), format: fields[:format], collection: collection)
       else
-        render json: MusicBrainz.new.search(**query)
+        render json: MusicBrainz.new.search(**query, collection: collection)
       end
     rescue CoverImage::Invalid => error
       render json: { error: "The cover photo #{error.message}." }, status: :unprocessable_content
@@ -42,21 +43,28 @@ module Admin
     end
 
     private
-      def pressing_counts(collection_id, releases)
-        return {} if collection_id.blank? || releases.empty?
+      def lookup_collection(id)
+        return if id.blank?
 
-        collection = Collection.music.find_by(id: collection_id)
-        return {} unless collection
+        collection = Collection.find_by(id: id)
+        return collection if collection&.music?
+
+        raise MusicBrainz::InvalidQuery, "Choose a vinyl or compact disc collection."
+      end
+
+      def pressing_counts(collection, releases)
+        return {} if !collection || releases.empty?
 
         collection.items.where(discogs_release_id: releases.pluck(:id)).group(:discogs_release_id).count
       end
 
-      def cover_phrases(fields)
+      def cover_phrases(fields, collection)
         if fields.key?(:cover)
           return CoverText.read(CoverImage.prepare(fields[:cover]).fetch(:io))
         end
 
-        item = Item.joins(:collection).merge(Collection.music).with_attached_cover.find_by(id: fields[:item_id])
+        items = collection ? collection.items : Item.joins(:collection).merge(Collection.music)
+        item = items.with_attached_cover.find_by(id: fields[:item_id])
         cover = item&.cover
         unless cover&.attached? && cover.byte_size.between?(1, CoverImage::MAX_BYTES) && cover.content_type == "image/webp"
           raise MusicBrainz::InvalidQuery, "Choose a front-cover photo first."

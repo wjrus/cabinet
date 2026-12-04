@@ -20,6 +20,8 @@ class Item < ApplicationRecord
 
   validates :title, presence: true, length: { maximum: 240 }
   validates :creator, :format, length: { maximum: 160 }
+  validates :format, inclusion: { in: ->(item) { item.collection.effective_format_choices } },
+    if: -> { collection&.music? }, allow_blank: true
   validates :year, numericality: { only_integer: true, in: 1..9999 }, allow_nil: true
   validates :barcode, format: { with: /\A[[:alnum:]]{1,40}\z/ }, allow_blank: true
   validates :description, :private_notes, :tracklist, length: { maximum: 10_000 }

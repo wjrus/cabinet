@@ -12,7 +12,7 @@ class Admin::DiscogsImportsControllerTest < ActionDispatch::IntegrationTest
 
   setup do
     @admin = CatalogAccount.create!(email: "import-admin@example.org", password: PASSWORD)
-    @music = Collection.create!(name: "Synthetic music collection", visibility: :public, preset: :music)
+    @music = Collection.create!(name: "Synthetic disc collection", visibility: :public, preset: :compact_disc)
   end
 
   test "only a signed-in administrator can open or submit a music collection import" do
@@ -46,9 +46,9 @@ class Admin::DiscogsImportsControllerTest < ActionDispatch::IntegrationTest
 
   test "reports import counts on the requested public collection without storing the upload" do
     sign_in
-    @music.items.create!(title: "Existing local title", discogs_release_id: "987650001", format: "CD")
-    other = Collection.create!(name: "Other music collection", preset: :music)
-    other.items.create!(title: "Other collection copy", discogs_release_id: "987650002", format: "CD")
+    @music.items.create!(title: "Existing local title", discogs_release_id: "987650001", format: "Album")
+    other = Collection.create!(name: "Other disc collection", preset: :compact_disc)
+    other.items.create!(title: "Other collection copy", discogs_release_id: "987650002", format: "Other CD")
 
     assert_no_difference("ActiveStorage::Blob.count") do
       upload(@music)

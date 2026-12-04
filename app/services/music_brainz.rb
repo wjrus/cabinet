@@ -44,18 +44,18 @@ class MusicBrainz
     nil
   end
 
-  def search(title: nil, creator: nil, catalog_number: nil, barcode: nil, format: nil)
-    search_releases(search_query(title:, creator:, catalog_number:, barcode:), format)
+  def search(title: nil, creator: nil, catalog_number: nil, barcode: nil, format: nil, collection: nil)
+    search_releases(search_query(title:, creator:, catalog_number:, barcode:), format, collection)
   end
 
-  def search_cover(phrases, format: nil)
+  def search_cover(phrases, format: nil, collection: nil)
     raise InvalidQuery, "No clear text was found. Try a closer photo or search by title or artist." if phrases.empty?
 
     clauses = phrases.map do |text|
       term = phrase(text)
       "(release:#{term}^2 OR artist:#{term})"
     end
-    search_releases(clauses.join(" OR "), format)
+    search_releases(clauses.join(" OR "), format, collection)
   end
 
   def tracklist(release_id:)
@@ -97,7 +97,7 @@ class MusicBrainz
   end
 
   private
-    def search_releases(query, format_choice)
+    def search_releases(query, format_choice, collection)
       physical_formats = MusicFormat::MUSICBRAINZ_BY_CHOICE.values.flatten | OTHER_PHYSICAL_FORMATS
       formats = if format_choice.blank?
         physical_formats
@@ -108,6 +108,8 @@ class MusicBrainz
           raise InvalidQuery, "Choose a listed physical format or search all formats."
         end
       end
+      formats = formats.select { |format| collection.allows_music_format?(format) } if collection
+      raise InvalidQuery, "Choose a physical format for this collection." if formats.empty?
 
       uri = URI(RELEASE_SEARCH_URL)
       format_query = formats.map { |format| "format:#{phrase(format)}" }.join(" OR ")
@@ -118,7 +120,7 @@ class MusicBrainz
 
       {
         releases: objects(releases).first(RESULT_LIMIT).filter_map do |release|
-          release_result(release, physical_formats, formats)
+          release_result(release, physical_formats, formats, collection)
         end,
         more: response["count"].is_a?(Integer) && response["count"] > releases.size
       }
@@ -213,7 +215,7 @@ class MusicBrainz
       body
     end
 
-    def release_result(release, physical_formats, formats)
+    def release_result(release, physical_formats, formats, collection)
       id = release["id"]
       title = string(release["title"])
       return unless id.is_a?(String) && RELEASE_ID.match?(id) && title
@@ -221,9 +223,18 @@ class MusicBrainz
       credits = objects(release["artist-credit"])
       labels = objects(release["label-info"])
       media = objects(release["media"]).pluck("format") & physical_formats
-      return unless media.intersect?(formats)
+      matches = media & formats
+      return if matches.empty?
 
       date = string(release["date"])
+      if collection
+        group = release["release-group"]
+        descriptions = []
+        if group.is_a?(Hash)
+          descriptions = [ group["primary-type"], *Array(group["secondary-types"]) ].grep(String)
+        end
+        catalog_formats = matches.filter_map { |format| collection.catalog_music_format(format, descriptions: descriptions) }.uniq
+      end
 
       {
         id: id,
@@ -232,6 +243,7 @@ class MusicBrainz
         year: date&.slice(/\A\d{4}/),
         date: date,
         format: media.join(" + "),
+        catalog_format: (catalog_formats.first if catalog_formats&.one?),
         barcode: string(release["barcode"]),
         label: joined_values(labels.filter_map { |entry| entry["label"]["name"] if entry["label"].is_a?(Hash) }),
         catalog_number: joined_values(labels.pluck("catalog-number")),

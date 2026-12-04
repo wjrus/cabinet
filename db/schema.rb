@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_03_140000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_04_020000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -76,7 +76,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_140000) do
     t.index ["visibility", "name"], name: "index_collections_on_visibility_and_name"
     t.check_constraint "jsonb_typeof(field_definitions) = 'array'::text", name: "collections_valid_field_definitions"
     t.check_constraint "jsonb_typeof(format_choices) = 'array'::text", name: "collections_valid_format_choices"
-    t.check_constraint "preset::text = ANY (ARRAY['general'::character varying::text, 'music'::character varying::text, 'books'::character varying::text])", name: "collections_valid_preset"
+    t.check_constraint "preset::text = ANY (ARRAY['general'::character varying, 'vinyl'::character varying, 'compact_disc'::character varying, 'books'::character varying]::text[])", name: "collections_valid_preset"
     t.check_constraint "visibility::text = ANY (ARRAY['private'::character varying::text, 'public'::character varying::text])", name: "collections_valid_visibility"
   end
 

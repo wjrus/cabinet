@@ -4,9 +4,10 @@
     <%= form.search_field :q, value: listing.query, maxlength: 160, placeholder: "Title, creator, barcode…" %>
   </div>
   <% if listing.formats.any? %>
+    <% label = collection_format_label(collection) %>
     <div class="field">
-      <%= form.label :format_filter, "Format" %>
-      <%= form.select :format_filter, options_for_select(listing.formats, listing.format), { include_blank: "All formats" } %>
+      <%= form.label :format_filter, label %>
+      <%= form.select :format_filter, options_for_select(listing.formats, listing.format), { include_blank: "All #{label.downcase.pluralize}" } %>
     </div>
   <% end %>
   <div class="field">

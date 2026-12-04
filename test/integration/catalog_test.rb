@@ -47,7 +47,7 @@ class CatalogTest < ActionDispatch::IntegrationTest
   test "admin catalogs unrelated collections, edits custom fields, and controls publication" do
     sign_in
     post admin_collections_path, params: { collection: {
-      name: "Synth Records", visibility: "public", preset: "music"
+      name: "Synth Records", visibility: "public", preset: "vinyl"
     } }
     records = Collection.find_by!(slug: "synth-records")
     assert_redirected_to admin_collection_path(records)
@@ -125,55 +125,60 @@ class CatalogTest < ActionDispatch::IntegrationTest
     assert_not_includes response.body, "Drawer token 716"
   end
 
-  test "a music collection catalogs and filters multiple physical formats" do
+  test "vinyl and compact disc collections expose different entry forms and filters" do
     sign_in
-    get new_admin_collection_path, params: { preset: "music" }
+    get new_admin_collection_path, params: { preset: "vinyl" }
     assert_response :success
-    assert_select 'input[name="collection[preset]"][value="music"]'
+    assert_select 'input[name="collection[preset]"][value="vinyl"]'
+    assert_select "a[href=?]", new_admin_collection_path(preset: :compact_disc), text: "Compact Disc"
     assert_select 'input[value="Catalog number"]'
-    assert_select 'input[name="collection[format_choices][]"][value="CD"]'
-    assert_select 'textarea[name="collection[field_lines]"]', count: 0
-    collection = Collection.create!(name: "Music Shelf", visibility: :public, preset: :music)
+    records = Collection.create!(name: "Record Shelf", visibility: :public, preset: :vinyl)
+    discs = Collection.create!(name: "CD Shelf", visibility: :public, preset: :compact_disc)
 
-    get new_admin_collection_item_path(collection)
+    get new_admin_collection_item_path(records)
+    assert_select 'label[for="item_format"]', text: "Record size"
     assert_select 'select[name="item[format]"]' do
-      assert_select 'option[value="7″ Vinyl"][data-vinyl-sleeve="true"]', text: "7″ Vinyl"
-      assert_select 'option[value="CD"][data-vinyl-sleeve]', count: 0
-      assert_select 'option[value="CD"]', text: "CD"
-      assert_select 'option[value="Cassette"]', text: "Cassette"
-      assert_select "option", text: /digital/i, count: 0
+      assert_select 'option[value]:not([value=""])', count: 3
+      [ "12″ Vinyl", "10″ Vinyl", "7″ Vinyl" ].each do |size|
+        assert_select "option[value=?][data-musicbrainz-formats]", size, text: size
+      end
+    end
+    assert_select '[data-cover-auto-select-value="true"]', count: 2
+
+    get new_admin_collection_item_path(discs)
+    assert_select 'label[for="item_format"]', text: "Release type"
+    assert_select 'select[name="item[format]"]' do
+      [ "Album", "EP", "Single", "Compilation", "Box Set", "Other CD" ].each do |type|
+        assert_select "option[value=?]:not([data-musicbrainz-formats])", type, text: type
+      end
+      assert_select 'option[value="7″ Vinyl"]', count: 0
+    end
+    assert_select '[data-cover-auto-select-value="false"]', count: 2
+
+    post admin_collection_items_path(records), params: { item: { title: "Harbor Lights", format: "7″ Vinyl" } }
+    assert_response :see_other
+    [ [ "Northbound", "Album" ], [ "Southbound", "EP" ] ].each do |title, format|
+      post admin_collection_items_path(discs), params: { item: { title: title, format: format } }
+      assert_response :see_other
     end
 
-    post admin_collection_items_path(collection), params: { item: { title: "Harbor Lights", format: "7″ Vinyl" } }
-    assert_response :see_other
-    post admin_collection_items_path(collection), params: { item: { title: "Northbound", format: "CD" } }
-    assert_response :see_other
-    post admin_collection_items_path(collection), params: { item: {
-      title: "Field Recording", format: MusicFormat::CUSTOM, custom_format: " Transcription disc "
-    } }
-    item = collection.items.find_by!(title: "Field Recording")
-    assert_redirected_to edit_admin_collection_item_path(collection, item)
-    assert_equal "Transcription disc", item.format
+    assert_no_difference("Item.count") do
+      post admin_collection_items_path(records), params: { item: { title: "CD in the record shelf", format: "Album" } }
+      assert_response :unprocessable_content
+      post admin_collection_items_path(discs), params: { item: { title: "Record in the CD shelf", format: "7″ Vinyl" } }
+      assert_response :unprocessable_content
+    end
 
-    get edit_admin_collection_item_path(collection, item)
-    assert_select 'option[selected][value="__custom__"]'
-    assert_select 'input[name="item[custom_format]"][value="Transcription disc"]'
-
-    patch admin_collection_item_path(collection, item), params: { item: {
-      format: "Cassette", custom_format: "Transcription disc"
-    } }
-    assert_response :see_other
-    assert_equal "Cassette", item.reload.format
-
-    get collection_path(collection.slug), params: { format_filter: "CD" }
+    get collection_path(discs.slug), params: { format_filter: "Album" }
     assert_response :success
+    assert_select 'label[for="format_filter"]', text: "Release type"
     assert_select ".item-card h2", count: 1, text: "Northbound"
-    assert_select 'select[name="format_filter"] option', text: "Cassette"
-    assert_select 'select[name="format_filter"] option', text: "7″ Vinyl"
+    assert_select 'select[name="format_filter"] option', text: "EP"
+    assert_select 'select[name="format_filter"] option', text: "7″ Vinyl", count: 0
   end
 
   test "front and back covers use controlled WebP routes and follow collection visibility" do
-    collection = Collection.create!(name: "Listening Shelf", visibility: :private, preset: :music)
+    collection = Collection.create!(name: "Listening Shelf", visibility: :private, preset: :vinyl)
     sign_in
 
     post admin_collection_items_path(collection), params: { item: {
@@ -232,7 +237,7 @@ class CatalogTest < ActionDispatch::IntegrationTest
   end
 
   test "rejects a mislabeled image without creating an item" do
-    collection = Collection.create!(name: "Listening Shelf", preset: :music)
+    collection = Collection.create!(name: "Listening Shelf", preset: :vinyl)
     sign_in
     mislabeled = Rack::Test::UploadedFile.new(StringIO.new("Plain text instead of an image"), "image/png", original_filename: "cover.png")
 

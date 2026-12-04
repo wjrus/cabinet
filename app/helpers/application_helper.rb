@@ -1,21 +1,21 @@
 module ApplicationHelper
-  PRESET_LABELS = { "music" => "Music", "books" => "Books", "general" => "General" }.freeze
+  PRESET_LABELS = { "vinyl" => "Vinyl", "compact_disc" => "Compact Disc", "books" => "Books", "general" => "General" }.freeze
 
   def preset_label(collection)
     PRESET_LABELS.fetch(collection.preset)
   end
 
-  def collection_format_options(choices, selected)
-    options = if choices == MusicFormat::MUSICBRAINZ_BY_CHOICE.keys
-      groups = MusicFormat::GROUPS.map { |group, formats| [ group, formats.keys.map { |choice| format_option(choice) } ] }
-      grouped_options_for_select(groups, selected)
-    else
-      options_for_select(choices.map { |choice| format_option(choice) }, selected)
-    end
-    safe_join([
-      options,
-      options_for_select([ [ "Other physical format", MusicFormat::CUSTOM ] ], selected)
-    ])
+  def collection_format_label(collection)
+    return "Record size" if collection.vinyl?
+    return "Release type" if collection.compact_disc?
+
+    "Format"
+  end
+
+  def collection_format_options(collection, selected)
+    options = collection.effective_format_choices.map { |choice| format_option(choice) }
+    options << [ "Other physical format", MusicFormat::CUSTOM ] unless collection.music?
+    options_for_select(options, selected)
   end
 
   def use_title(title)
@@ -39,9 +39,6 @@ module ApplicationHelper
   private
 
   def format_option(choice)
-    [ choice, choice, { data: {
-      musicbrainz_formats: MusicFormat::MUSICBRAINZ_BY_CHOICE[choice],
-      vinyl_sleeve: (true if MusicFormat.vinyl_sleeve?(choice))
-    } } ]
+    [ choice, choice, { data: { musicbrainz_formats: MusicFormat::MUSICBRAINZ_BY_CHOICE[choice] } } ]
   end
 end

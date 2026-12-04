@@ -5,7 +5,7 @@ class DiscogsCollectionImportTest < ActiveSupport::TestCase
                      "CollectionFolder", "Date Added", "Collection Notes" ].freeze
 
   setup do
-    @collection = Collection.create!(name: "Sample music library", preset: :music)
+    @collection = Collection.create!(name: "Sample record library", preset: :vinyl)
     @service = DiscogsCollectionImport.new(@collection)
   end
 
@@ -18,7 +18,7 @@ class DiscogsCollectionImportTest < ActiveSupport::TestCase
     assert_equal "710012", item.discogs_release_id
     assert_equal "River, Glass", item.creator
     assert_equal "Wind & Wire", item.title
-    assert_equal "Vinyl + 7″ Vinyl", item.format
+    assert_equal "12″ Vinyl", item.format
     assert_equal 1995, item.year
     assert_equal({ "label" => "Harbor Records", "catalog_number" => "HR-19", "pressing" => format }, item.field_values)
     assert item.private_notes.blank?
@@ -29,16 +29,40 @@ class DiscogsCollectionImportTest < ActiveSupport::TestCase
 
   test "reimports up to the CSV multiplicity and leaves all existing copies untouched" do
     existing = @collection.items.create!(title: "Local title", discogs_release_id: "710012", private_notes: "Local shelf")
-    another_collection = Collection.create!(name: "Another music library", preset: :music)
+    another_collection = Collection.create!(name: "Another record library", preset: :vinyl)
     another_collection.items.create!(title: "Different collection", discogs_release_id: "710013")
-    data = export([ sample_row, sample_row, sample_row(release_id: "710013", format: "2xCDr, Album") ])
+    data = export([ sample_row, sample_row, sample_row(release_id: "710013", format: '10", EP') ])
 
     assert_equal({ created: 2, existing: 1, skipped: 0 }, @service.import(StringIO.new(data)))
     assert_equal({ created: 0, existing: 3, skipped: 0 }, @service.import(StringIO.new(data)))
     assert_equal({ "710012" => 2, "710013" => 1 }, @collection.items.group(:discogs_release_id).count)
-    assert_equal "CD-R", @collection.items.find_by!(discogs_release_id: "710013").format
+    assert_equal "10″ Vinyl", @collection.items.find_by!(discogs_release_id: "710013").format
     assert_equal "Local title", existing.reload.title
     assert_equal "Local shelf", existing.private_notes
+  end
+
+  test "classifies matching media from the same export and skips mismatches before counting copies" do
+    discs = Collection.create!(name: "Sample disc library", preset: :compact_disc)
+    @collection.items.create!(title: "Existing local reference", discogs_release_id: "710015")
+    data = export([
+      sample_row(release_id: "710012", format: 'Vinyl, 10", EP + CD, Album'),
+      sample_row(release_id: "710015", format: "CD, EP"),
+      sample_row(release_id: "710016", format: "2xCD, Album + Box Set"),
+      sample_row(release_id: "710017", format: "CDr, Promo"),
+      sample_row(release_id: "710018", format: "Vinyl, Promo"),
+      sample_row(release_id: "710019", format: "LP, Album + Box Set")
+    ])
+
+    assert_equal({ created: 3, existing: 0, skipped: 3 }, @service.import(StringIO.new(data)))
+    assert_equal "10″ Vinyl", @collection.items.find_by!(discogs_release_id: "710012").format
+    assert_empty @collection.items.find_by!(discogs_release_id: "710018").format
+    assert_equal "Existing local reference", @collection.items.find_by!(discogs_release_id: "710015").title
+
+    disc_service = DiscogsCollectionImport.new(discs)
+    assert_equal({ created: 4, existing: 0, skipped: 2 }, disc_service.import(StringIO.new(data)))
+    assert_equal({ "710012" => "Album", "710015" => "EP", "710016" => "Box Set", "710017" => "Other CD" },
+      discs.items.pluck(:discogs_release_id, :format).to_h)
+    assert_equal({ created: 0, existing: 4, skipped: 2 }, disc_service.import(StringIO.new(data)))
   end
 
   test "skips digital or malformed records without exposing ignored fields" do

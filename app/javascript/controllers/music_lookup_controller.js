@@ -12,8 +12,6 @@ const fields = {
 }
 
 const formatField = "item[format]"
-const customFormatField = "item[custom_format]"
-const customFormatValue = "__custom__"
 const discogsReleaseField = "item[discogs_release_id]"
 
 export default class extends Controller {
@@ -51,10 +49,8 @@ export default class extends Controller {
     const format = this.lookupFormat()
     if (format) query.format = format
     const discogs = event.params.provider === "discogs"
-    if (discogs) {
-      query.provider = "discogs"
-      query.collection_id = this.collectionIdValue
-    }
+    if (discogs) query.provider = "discogs"
+    query.collection_id = this.collectionIdValue
     this.searchTerms = query
     const name = discogs ? "Discogs" : "MusicBrainz"
     return this.lookup(query, event.currentTarget, `Searching ${name}…`, payload => this.showResults(payload))
@@ -73,6 +69,7 @@ export default class extends Controller {
 
     this.clearResults()
     const body = new FormData()
+    body.append("music_lookup[collection_id]", this.collectionIdValue)
     if (file) body.append("music_lookup[cover]", file, "cover-photo")
     else body.append("music_lookup[item_id]", itemId)
     const format = this.lookupFormat()
@@ -86,7 +83,7 @@ export default class extends Controller {
     if (this.request || !this.nextDiscogsPage) return
 
     const query = { ...this.searchTerms, page: this.nextDiscogsPage }
-    return this.lookup(query, event.currentTarget, "Loading more Discogs pressings…", payload => this.showResults(payload, { append: true }))
+    return this.lookup(query, event.currentTarget, "Loading more Discogs releases…", payload => this.showResults(payload, { append: true }))
   }
 
   clearResults() {
@@ -199,7 +196,7 @@ export default class extends Controller {
 
     const count = this.resultsTarget.children.length
     if (count === 0) {
-      if (this.nextDiscogsPage) emptyMessage = "No physical releases on this page. Select More pressings to keep looking."
+      if (this.nextDiscogsPage) emptyMessage = "No matching releases on this page. Select More releases to keep looking."
       this.statusTarget.textContent = emptyMessage
       return
     }
@@ -207,7 +204,7 @@ export default class extends Controller {
     this.resultsTarget.hidden = false
     this.optionsTarget.hidden = false
     const found = `${count} matching ${count === 1 ? "release" : "releases"}.`
-    const next = this.nextDiscogsPage ? "More pressings are available." : "Refine the search to see others."
+    const next = this.nextDiscogsPage ? "More releases are available." : "Refine the search to see others."
     this.statusTarget.textContent = more ? `${found} ${next}` : found
   }
 
@@ -242,7 +239,7 @@ export default class extends Controller {
     const apply = document.createElement("button")
     apply.type = "button"
     apply.className = "button button-secondary"
-    apply.textContent = provider === "discogs" ? "Use this pressing" : "Use release"
+    apply.textContent = "Use this release"
     if (this.newItemValue && release.copies > 0) apply.textContent = "Add another copy"
     apply.setAttribute("aria-label", `${apply.textContent}: ${release.title}${description.textContent ? `, ${description.textContent}` : ""}`)
     apply.addEventListener("click", () => this.applyRelease(release, provider, apply))
@@ -259,7 +256,7 @@ export default class extends Controller {
       if (currentId !== release.id) this.setCoverArt(null, null)
     }
 
-    let changed = this.applyFormat(release.format)
+    let changed = this.applyFormat(release.catalog_format)
     for (const [key, name] of Object.entries(fields)) {
       if (key === "source_url" && provider === "discogs") continue
 
@@ -305,7 +302,7 @@ export default class extends Controller {
   lookupCoverArt(provider, id, button, message) {
     return this.lookup({ [`artwork_${provider}_id`]: id }, button, "Checking for cover art…", payload => {
       this.setCoverArt(payload.cover_art_mbid, payload.cover_art_url)
-      const status = payload.cover_art_mbid ? "Online cover found." : "No online cover was found for this pressing."
+      const status = payload.cover_art_mbid ? "Online cover found." : "No online cover was found for this release."
       this.statusTarget.textContent = [message, status].filter(Boolean).join(" ")
     })
   }
@@ -346,28 +343,10 @@ export default class extends Controller {
   applyFormat(value) {
     const select = this.form.elements.namedItem(formatField)
     if (!value || !select?.options || select.disabled) return false
+    if (select.value === value || (select.value && !this.overwriteTarget.checked)) return false
+    if (!Array.from(select.options).some(option => option.value === value)) return false
 
-    const custom = this.form.elements.namedItem(customFormatField)
-    const current = select.value === customFormatValue ? custom?.value.trim() : select.value
-    if (current && !this.overwriteTarget.checked) return false
-
-    const name = value.trim().toLowerCase()
-    const option = Array.from(select.options).find(option => {
-      const aliases = JSON.parse(option.dataset.musicbrainzFormats ?? "[]")
-      return option.value.toLowerCase() === name || aliases.some(alias => alias.toLowerCase() === name)
-    })
-    if (option) {
-      if (select.value === option.value) return false
-
-      this.fillField(select, option.value)
-      return true
-    }
-
-    if (!custom || custom.readOnly || (custom.maxLength >= 0 && value.length > custom.maxLength)) return false
-    if (select.value === customFormatValue && custom.value === value) return false
-
-    this.fillField(select, customFormatValue)
-    this.fillField(custom, value)
+    this.fillField(select, value)
     return true
   }
 

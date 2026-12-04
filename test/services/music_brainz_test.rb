@@ -121,6 +121,47 @@ class MusicBrainzTest < ActiveSupport::TestCase
     assert_includes URI.decode_www_form(vinyl_provider.uri.query).to_h.fetch("query"), 'format:"12\" Vinyl"'
   end
 
+  test "vinyl cover searches use the selected size and normalize bundled formats" do
+    collection = Collection.new(preset: :vinyl)
+    provider = provider_for("releases" => [
+      release("Disc", [ "CD" ]),
+      release("LP", [ '12" Vinyl' ]),
+      release("Single", [ '7" Vinyl', "Cassette" ]),
+      release("Bundled records", [ '7" Vinyl', '12" Vinyl' ])
+    ])
+
+    releases = provider.search_cover([ "A Passing Storm" ], format: "7″ Vinyl", collection: collection).fetch(:releases)
+
+    query = URI.decode_www_form(provider.uri.query).to_h.fetch("query")
+    assert_includes query, 'format:"7\" Vinyl"'
+    assert_not_includes query, 'format:"12\" Vinyl"'
+    assert_not_includes query, 'format:"CD"'
+    assert_equal [ "Single", "Bundled records" ], releases.pluck(:title)
+    assert_equal [ "7″ Vinyl", "7″ Vinyl" ], releases.pluck(:catalog_format)
+    assert_equal '7" Vinyl + Cassette', releases.first.fetch(:format)
+  end
+
+  test "compact disc searches use CD variants and map the release group types" do
+    collection = Collection.new(preset: :compact_disc)
+    provider = provider_for("releases" => [
+      release("LP", [ '12" Vinyl' ]),
+      release("Download", [ "Digital Media" ]),
+      release("Disc", [ "CD-R", '12" Vinyl' ]).merge("release-group" => { "primary-type" => "EP" }),
+      release("Anthology", [ "SHM-CD" ]).merge("release-group" => { "primary-type" => "Album", "secondary-types" => [ "Compilation" ] }),
+      release("Unclassified disc", [ "CD" ])
+    ])
+
+    releases = provider.search(barcode: "042526000010", collection: collection).fetch(:releases)
+
+    query = URI.decode_www_form(provider.uri.query).to_h.fetch("query")
+    assert_includes query, 'format:"CD-R"'
+    assert_includes query, 'format:"SHM-CD"'
+    assert_not_includes query, 'format:"12\" Vinyl"'
+    assert_not_includes query, 'format:"Digital Media"'
+    assert_equal [ "Disc", "Anthology", "Unclassified disc" ], releases.pluck(:title)
+    assert_equal [ "EP", "Compilation", "Other CD" ], releases.pluck(:catalog_format)
+  end
+
   test "queries the selected pressing and preserves track order and numbering" do
     provider = provider_for(
       "id" => RELEASE_ID,
@@ -172,6 +213,10 @@ class MusicBrainzTest < ActiveSupport::TestCase
   end
 
   private
+    def release(title, formats)
+      { "id" => RELEASE_ID, "title" => title, "media" => formats.map { |format| { "format" => format } } }
+    end
+
     def provider_for(response, lock = "rate-limit")
       TestProvider.new(response, lock_path: File.join(@directory, lock))
     end

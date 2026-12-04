@@ -1,9 +1,10 @@
 <section class="music-lookup" aria-labelledby="music-lookup-heading">
-  <h2 id="music-lookup-heading">Find a release</h2>
+  <% vinyl = item.collection.vinyl? %>
+  <h2 id="music-lookup-heading"><%= vinyl ? "Find a vinyl pressing" : "Find a CD release" %></h2>
   <% discogs = Discogs.configured? %>
   <% musicbrainz = MusicBrainz.configured? %>
   <% if discogs || musicbrainz %>
-    <p>Enter the artist and title, catalog number, or barcode, then choose the pressing you own.</p>
+    <p>Enter the artist and title, catalog number, or barcode, then choose the <%= vinyl ? "pressing" : "release" %> you own.</p>
     <div class="actions">
       <% if discogs %>
         <button type="button" class="button button-secondary" hidden data-music-lookup-target="searchButton"
@@ -28,7 +29,7 @@
     <ul class="lookup-results" hidden data-music-lookup-target="results" aria-label="Matching releases"></ul>
     <% if discogs %>
       <button type="button" class="button button-secondary" hidden data-music-lookup-target="moreButton"
-              data-action="music-lookup#moreDiscogs">More pressings</button>
+              data-action="music-lookup#moreDiscogs">More releases</button>
       <p class="field-help">This application uses Discogs’ API but is not affiliated with, sponsored or endorsed by Discogs. ‘Discogs’ is a trademark of Zink Media, LLC.</p>
     <% end %>
   <% else %>

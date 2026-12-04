@@ -1,6 +1,6 @@
 <%= form_with model: [:admin, collection], class: "editor-form form-panel" do |form| %>
   <%= render "shared/errors", record: collection %>
-  <%= form.hidden_field :preset %>
+  <%= form.hidden_field :preset if collection.new_record? %>
   <div class="form-grid">
     <div class="field">
       <%= form.label :name %>
@@ -24,7 +24,7 @@
   <section class="form-section" aria-labelledby="collection-fields-heading">
     <h2 id="collection-fields-heading">Item fields</h2>
     <p class="field-help">Each item has a title, <%= collection.music? ? "artist" : collection.books? ? "author" : "creator" %>, format, year, barcode, source URL, description, and private notes.<%= " Music items also have a tracklist." if collection.music? %></p>
-    <%= render "format_choices", collection: collection %>
+    <%= render "format_choices", collection: collection unless collection.music? %>
     <%= render "schema_fields", collection: collection %>
   </section>
   <div class="actions">

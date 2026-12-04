@@ -7,7 +7,7 @@ class DiscogsReleaseTest < ActionDispatch::IntegrationTest
 
   setup do
     @admin = CatalogAccount.create!(email: "discogs-admin@example.org", password: PASSWORD)
-    @collection = Collection.create!(name: "Synthetic release collection", visibility: :public, preset: :music)
+    @collection = Collection.create!(name: "Synthetic release collection", visibility: :public, preset: :vinyl)
     sign_in
   end
 
