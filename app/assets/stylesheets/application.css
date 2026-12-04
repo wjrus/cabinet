@@ -181,6 +181,11 @@ img { display: block; max-width: 100%; }
 .admin-intro { display: flex; justify-content: space-between; align-items: end; flex-wrap: wrap; gap: 1.15rem; }
 .admin-intro h1 { font-size: clamp(2.65rem, 6vw, 5.35rem); }
 .collection-status { display: flex; align-items: center; gap: .65rem; margin-top: 1rem; flex-wrap: wrap; }
+.managed-collection-intro { padding-top: clamp(1.25rem, 3vw, 2.125rem); gap: .85rem 1.15rem; }
+.managed-collection-intro .breadcrumbs { margin-bottom: .55rem; }
+.managed-collection-intro h1 { font-size: clamp(2.15rem, 4vw, 3.5rem); line-height: 1.08; letter-spacing: -.045em; }
+.managed-collection-intro .collection-status { margin-top: .6rem; }
+.managed-collection-intro + .content-section { padding-top: clamp(1.25rem, 2.4vw, 1.75rem); }
 .admin-item-list { margin: 0; padding: 0; list-style: none; border: 1px solid var(--line); border-radius: .5rem; background: var(--surface); overflow: clip; }
 .admin-item-list li + li { border-top: 1px solid var(--line); }
 .admin-item-link { display: grid; grid-template-columns: 3rem minmax(0, 1fr) minmax(5rem, 12rem); gap: .8rem; align-items: center; padding: .65rem .8rem; line-height: 1.35; text-decoration: none; }
