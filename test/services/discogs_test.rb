@@ -30,10 +30,11 @@ class DiscogsTest < ActiveSupport::TestCase
   end
 
   test "builds an authenticated physical pressing search and returns only display fields" do
+    thumbnail = "https://i.discogs.com/synthetic-signature/rs:fit/g:sm/q:40/h:150/w:150/sample.jpeg"
     release = {
       "id" => 810_724, "type" => "release", "title" => "River Glass - Wind & Wire", "year" => "1995",
       "format" => [ "Vinyl", '12"', "LP", "Reissue", "Clear" ], "label" => [ "Harbor Records" ], "catno" => "HR-19",
-      "country" => "UK", "cover_image" => "https://example.org/test-art.webp",
+      "country" => "UK", "thumb" => thumbnail, "cover_image" => "https://i.discogs.com/full-size.jpeg",
       "uri" => "/release/810724-test", "community" => { "want" => 35 }
     }
     provider = provider_for({ "results" => [ release ], "pagination" => { "pages" => 3 } })
@@ -53,10 +54,30 @@ class DiscogsTest < ActiveSupport::TestCase
     assert_equal({
       id: "810724", title: "Wind & Wire", creator: "River Glass", year: "1995", date: "1995", country: "UK",
       format: '12" Vinyl', disambiguation: "LP, Reissue, Clear", label: "Harbor Records",
-      catalog_number: "HR-19", source_url: "https://www.discogs.com/release/810724"
+      catalog_number: "HR-19", thumbnail_url: thumbnail, source_url: "https://www.discogs.com/release/810724"
     }, result.fetch(:releases).sole)
     assert result.fetch(:more)
     assert_equal 2, result.fetch(:next_page)
+  end
+
+  test "omits missing thumbnails and ignores unsafe or placeholder URLs" do
+    urls = [
+      nil, "", true, "https://st.discogs.com/images/spacer.gif", "https://i.discogs.com/spacer.gif",
+      "https://i.discogs.com/placeholder.png", "https://i.discogs.com/%70laceholder.png",
+      "https://i.discogs.com/%00cover.jpeg", "https://i.discogs.com/%FFcover.jpeg", "http://i.discogs.com/art.jpeg",
+      "https://i.discogs.com.example.org/art.jpeg", "https://i.discogs.com:8443/art.jpeg",
+      "https://user@i.discogs.com/art.jpeg", "https://i.discogs.com/art.jpeg?token=example",
+      "https://i.discogs.com/art.jpeg#fragment", "https://i.discogs.com/art.svg", "//i.discogs.com/art.jpeg"
+    ]
+    rows = urls.map.with_index(1) do |url, id|
+      release(id, [ "Vinyl" ]).merge("thumb" => url, "cover_image" => "https://i.discogs.com/full-size.jpeg")
+    end
+    provider = provider_for({ "results" => rows })
+
+    releases = provider.search(title: "River Glass").fetch(:releases)
+
+    assert_equal urls.size, releases.size
+    assert releases.none? { |row| row.key?(:thumbnail_url) }
   end
 
   test "fetches a later page and retains every physical pressing on it" do

@@ -16,7 +16,8 @@ const discogsReleaseField = "item[discogs_release_id]"
 
 export default class extends Controller {
   static targets = ["searchButton", "coverButton", "status", "options", "overwrite", "results", "tracklistButton",
-    "moreButton", "coverArtMbid", "coverArtPreview", "coverArtSettings", "coverArtLookup", "coverArtPublication", "publicCoverArt"]
+    "moreButton", "discogsAttribution", "coverArtMbid", "coverArtPreview", "coverArtSettings", "coverArtLookup",
+    "coverArtPublication", "publicCoverArt"]
   static values = { url: String, newItem: Boolean, collectionId: String }
 
   connect() {
@@ -96,6 +97,7 @@ export default class extends Controller {
     this.seenReleases = new Set()
     this.nextDiscogsPage = null
     if (this.hasMoreButtonTarget) this.moreButtonTarget.hidden = true
+    if (this.hasDiscogsAttributionTarget) this.discogsAttributionTarget.hidden = true
     this.overwriteTarget.checked = false
   }
 
@@ -195,6 +197,15 @@ export default class extends Controller {
     else this.resultsTarget.replaceChildren(...rows)
 
     const count = this.resultsTarget.children.length
+    if (this.hasDiscogsAttributionTarget) {
+      this.discogsAttributionTarget.hidden = provider !== "discogs" || count === 0
+      if (!this.discogsAttributionTarget.hidden) {
+        const url = new URL("https://www.discogs.com/search/")
+        const { title, creator, catalog_number, barcode } = this.searchTerms
+        url.search = new URLSearchParams({ q: [creator, title, catalog_number, barcode].filter(Boolean).join(" "), type: "release" })
+        this.discogsAttributionTarget.href = url.href
+      }
+    }
     if (count === 0) {
       if (this.nextDiscogsPage) emptyMessage = "No matching releases on this page. Select More releases to keep looking."
       this.statusTarget.textContent = emptyMessage
@@ -210,7 +221,11 @@ export default class extends Controller {
 
   releaseRow(release, provider) {
     const row = document.createElement("li")
+    const summary = document.createElement("div")
+    summary.className = "lookup-release-summary"
     const details = document.createElement("div")
+    details.className = "lookup-release-details"
+    summary.append(details)
     const title = document.createElement("a")
     title.textContent = release.title
     title.href = release.source_url
@@ -228,12 +243,18 @@ export default class extends Controller {
     details.append(description)
 
     if (provider === "discogs") {
-      const attribution = document.createElement("p")
-      const link = title.cloneNode(false)
-      link.textContent = "Data provided by Discogs"
-      attribution.className = "field-help"
-      attribution.append(link)
-      details.append(attribution)
+      summary.classList.add("lookup-release-summary-with-thumbnail")
+      if (release.thumbnail_url) {
+        const thumbnail = document.createElement("img")
+        Object.assign(thumbnail, {
+          className: "lookup-release-thumbnail", alt: "", width: 56, height: 56,
+          decoding: "async", loading: "lazy", referrerPolicy: "no-referrer"
+        })
+        thumbnail.dataset.turboTemporary = ""
+        thumbnail.addEventListener("error", () => thumbnail.remove(), { once: true })
+        thumbnail.src = release.thumbnail_url
+        summary.prepend(thumbnail)
+      }
     }
 
     const apply = document.createElement("button")
@@ -243,7 +264,7 @@ export default class extends Controller {
     if (this.newItemValue && release.copies > 0) apply.textContent = "Add another copy"
     apply.setAttribute("aria-label", `${apply.textContent}: ${release.title}${description.textContent ? `, ${description.textContent}` : ""}`)
     apply.addEventListener("click", () => this.applyRelease(release, provider, apply))
-    row.append(details, apply)
+    row.append(summary, apply)
     return row
   }
 

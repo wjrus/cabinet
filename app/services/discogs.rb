@@ -10,6 +10,7 @@ class Discogs
 
   SEARCH_URL = "https://api.discogs.com/database/search"
   RELEASE_URL = "https://www.discogs.com/release"
+  THUMBNAIL_HOST = "i.discogs.com"
   USER_AGENT = "CabinetCatalog/0.1"
   MEDIA_TYPE = "application/vnd.discogs.v2.plaintext+json"
   RELEASE_ID = /\A[1-9][0-9]{0,19}\z/
@@ -196,6 +197,7 @@ class Discogs
         disambiguation: descriptions.join(", ").presence,
         label: strings(row["label"]).join(", ").presence,
         catalog_number: string(row["catno"]),
+        thumbnail_url: thumbnail_url(row["thumb"]),
         source_url: "#{RELEASE_URL}/#{id}"
       }.compact
     end
@@ -208,6 +210,25 @@ class Discogs
 
     def strings(values)
       values.is_a?(Array) ? values.filter_map { |value| string(value) }.uniq : []
+    end
+
+    def thumbnail_url(value)
+      return unless value.is_a?(String) && value.bytesize.between?(1, 2_048)
+
+      url = URI.parse(value)
+      return unless url.is_a?(URI::HTTPS) && url.host == THUMBNAIL_HOST && url.port == 443
+      return if url.userinfo || url.query || url.fragment
+
+      path = URI::DEFAULT_PARSER.unescape(url.path)
+      return unless path.ascii_only? && !path.match?(/[[:cntrl:]]/)
+
+      filename = File.basename(path)
+      return unless filename.match?(/\.(?:jpe?g|png|webp)\z/i)
+      return if filename.match?(/\A(?:spacer|default|placeholder|no[-_]?image)/i)
+
+      value
+    rescue URI::InvalidURIError
+      nil
     end
 
     def string(value)

@@ -11,7 +11,7 @@ class CoverArtTest < ActionDispatch::IntegrationTest
     @collection = @admin.collections.create!(name: "Synthetic cover art collection", visibility: :public, preset: :vinyl)
   end
 
-  test "shows saved art to an admin before requiring public display opt-in" do
+  test "shows saved art to its owner before requiring public display opt-in" do
     sign_in
     post my_collection_items_path(@collection), params: { item: { title: "Sample release", cover_art_mbid: ART_MBID } }
     item = @collection.items.sole
@@ -39,7 +39,11 @@ class CoverArtTest < ActionDispatch::IntegrationTest
     assert_select 'img[src=?][referrerpolicy="no-referrer"]', ART_URL
     assert_select "figcaption", text: "Cover Art Archive"
     image_policy = response.headers.fetch("Content-Security-Policy").split("; ").find { |rule| rule.start_with?("img-src ") }
-    assert_equal "img-src 'self' blob: data: https://coverartarchive.org https://archive.org https://*.archive.org", image_policy
+    allowed_sources = %w[
+      'self' blob: data: https://coverartarchive.org https://archive.org https://*.archive.org https://i.discogs.com
+      https://lh3.googleusercontent.com https://lh4.googleusercontent.com https://lh5.googleusercontent.com https://lh6.googleusercontent.com
+    ]
+    assert_equal allowed_sources.sort, image_policy.split.drop(1).sort
     get collection_path(@collection.slug)
     assert_select 'img[src=?][referrerpolicy="no-referrer"]', ART_URL
   end

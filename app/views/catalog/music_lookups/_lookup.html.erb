@@ -28,6 +28,8 @@
             data-action="music-lookup#loadTracklist">Load tracklist</button>
     <ul class="lookup-results" hidden data-music-lookup-target="results" aria-label="Matching releases"></ul>
     <% if discogs %>
+      <a href="https://www.discogs.com/search/" target="_blank" rel="noopener noreferrer"
+         class="lookup-attribution field-help" hidden data-music-lookup-target="discogsAttribution">Data provided by Discogs</a>
       <button type="button" class="button button-secondary" hidden data-music-lookup-target="moreButton"
               data-action="music-lookup#moreDiscogs">More releases</button>
       <p class="field-help">This application uses Discogs’ API but is not affiliated with, sponsored or endorsed by Discogs. ‘Discogs’ is a trademark of Zink Media, LLC.</p>

@@ -26,12 +26,38 @@
   justify-content: space-between;
   gap: 0.5rem 1rem;
   padding-block: 0.75rem;
-  border-block-start: 1px solid currentColor;
+  border-block-start: 1px solid var(--line);
 }
 
-.lookup-results li div {
+.lookup-attribution {
+  display: block;
+  width: fit-content;
+  margin-block-end: 0.75rem;
+}
+
+.lookup-release-summary {
   flex: 1 1 12rem;
+  min-width: 0;
   overflow-wrap: anywhere;
+}
+
+.lookup-release-summary-with-thumbnail {
+  display: grid;
+  grid-template-columns: 3.5rem minmax(0, 1fr);
+  column-gap: 0.75rem;
+}
+
+.lookup-release-summary-with-thumbnail .lookup-release-details {
+  grid-area: 1 / 2;
+}
+
+.lookup-release-thumbnail {
+  grid-area: 1 / 1;
+  inline-size: 3.5rem;
+  block-size: 3.5rem;
+  object-fit: contain;
+  border-radius: 0.25rem;
+  background: var(--paper);
 }
 
 .lookup-results li p {
