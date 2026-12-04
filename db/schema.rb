@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_04_130000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_04_210000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -61,9 +61,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_130000) do
     t.string "google_avatar_url", limit: 2048
     t.string "theme", default: "system", null: false
     t.boolean "google_managed_email", default: false, null: false
+    t.string "collection_view", default: "grid", null: false
+    t.integer "grid_page_size", default: 24, null: false
+    t.integer "list_page_size", default: 25, null: false
     t.index ["email"], name: "index_catalog_accounts_on_email", unique: true
     t.index ["google_subject"], name: "index_catalog_accounts_on_google_subject", unique: true
     t.check_constraint "NOT google_managed_email OR google_subject IS NOT NULL", name: "catalog_accounts_managed_email_requires_subject"
+    t.check_constraint "collection_view::text = ANY (ARRAY['grid'::character varying, 'list'::character varying]::text[])", name: "catalog_accounts_valid_collection_view"
+    t.check_constraint "grid_page_size = ANY (ARRAY[24, 40])", name: "catalog_accounts_valid_grid_page_size"
+    t.check_constraint "list_page_size = ANY (ARRAY[25, 50, 100])", name: "catalog_accounts_valid_list_page_size"
     t.check_constraint "theme::text = ANY (ARRAY['system'::character varying, 'light'::character varying, 'dark'::character varying]::text[])", name: "catalog_accounts_valid_theme"
   end
 

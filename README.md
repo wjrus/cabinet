@@ -14,7 +14,7 @@ Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in the ignored local `.env` to
 
 For password sign-in without Google configured, run `bin/rails catalog:admin EMAIL=alice@example.org` and enter a password when prompted.
 
-Start `bin/dev`, sign in, and open **My collections** to create a Vinyl, Compact Disc, Books, or General collection. Collections are private by default. On a published collection, the signed-in owner can use **Add item** directly. Custom fields and descriptions are public when a collection is published. **Private notes** are visible only to the owner. Open **Account** to choose the System, Light, or Dark theme.
+Start `bin/dev`, sign in, and open **My collections** to create a Vinyl, Compact Disc, Books, or General collection. Collections are private by default. On a published collection, the signed-in owner can use **Add item** directly. Custom fields and descriptions are public when a collection is published. **Private notes** are visible only to the owner. Choose System, Light, or Dark in the account menu. Cabinet saves your theme, browsing view, and page sizes to your account.
 
 Use **Item fields** in a collection’s settings to build its custom schema. Books and General collections also support editable format choices. Custom fields support text, numbers, dates, and lists of choices. Rename or reorder fields as the collection evolves. Archive an unused field to hide it, and restore it later to recover its saved values.
 
@@ -33,6 +33,7 @@ Use **Item fields** in a collection’s settings to build its custom schema. Boo
 ## Import and export
 
 - Request a **Collection** CSV from Discogs, then choose **Import Discogs CSV** in a Vinyl or Compact Disc collection. The same file can be used for both collections. Each import picks out matching copies and keeps their Discogs release IDs. Re-importing adds only missing copies. When you’re signed in, Cabinet loads available Discogs cover previews as you browse your collection. [Discogs export instructions](https://support.discogs.com/hc/en-us/articles/360007331534-How-Does-The-Collection-Feature-Work)
+- When the Discogs token operator is signed in, Cabinet serves those previews and caches thumbnails in memory for up to six hours. An uploaded front cover takes priority as soon as it is saved. [Discogs API Terms](https://support.discogs.com/hc/en-us/articles/360009334593-API-Terms-of-Use)
 - Choose **Export CSV** to download a collection’s item data and active custom fields. Private notes are optional. The export contains catalog data and release references, while the deployment runbook covers database and media backups.
 
 ## Checks and deployment

@@ -50,9 +50,14 @@ module ApplicationHelper
       discogs_cover_url_value: my_collection_item_discogs_cover_path(collection, item) }
   end
 
-  def discogs_cover_attribution(item)
-    link_to "Data provided by Discogs", "https://www.discogs.com/release/#{item.discogs_release_id}",
-      class: "discogs-cover-attribution field-help", rel: "noopener noreferrer", hidden: true, data: { discogs_cover_target: "attribution" }
+  def discogs_release_url(item)
+    "#{Discogs::RELEASE_URL}/#{item.discogs_release_id}"
+  end
+
+  def musicbrainz_source(items)
+    items.lazy.map(&:source_link).find do |url|
+      %w[musicbrainz.org www.musicbrainz.org].include?(url&.host&.downcase)
+    end
   end
 
   private

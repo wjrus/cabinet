@@ -1,4 +1,5 @@
 <% use_title @item.title %>
+<% discogs_preview = discogs_cover_preview_data(@item, @collection) %>
 <div class="shell detail-page">
   <nav aria-label="Breadcrumb" class="breadcrumbs">
     <%= link_to "Collections", root_path %>
@@ -21,10 +22,10 @@
           <%= image_tag url, alt: "Front cover of #{@item.title}", decoding: "async", referrerpolicy: "no-referrer" %>
           <figcaption>Cover Art Archive</figcaption>
         </figure>
-      <% elsif (preview = discogs_cover_preview_data(@item, @collection)) %>
-        <%= tag.figure data: preview do %>
+      <% elsif discogs_preview %>
+        <%= tag.figure data: discogs_preview do %>
           <div class="discogs-cover-preview"><%= cover_thumbnail(@item, collection: @collection, discogs_preview: true, alt: "Discogs cover of #{@item.title}") %></div>
-          <%= discogs_cover_attribution(@item) %>
+          <figcaption><%= link_to "Data provided by Discogs", discogs_release_url(@item), rel: "noopener noreferrer" %></figcaption>
         <% end %>
       <% elsif !@item.back_cover.attached? %>
         <div class="detail-empty-image"><%= cover_thumbnail(@item) %></div>
@@ -50,8 +51,8 @@
 
       <% if @item.description.present? %><p class="long-text detail-description"><%= @item.description %></p><% end %>
       <% if (url = @item.source_link) %><p><%= link_to "View source record", url.to_s, rel: "noopener noreferrer" %></p><% end %>
-      <% if @item.discogs_release_id.present? %>
-        <p><%= link_to "Data provided by Discogs", "https://www.discogs.com/release/#{@item.discogs_release_id}", rel: "noopener noreferrer" %></p>
+      <% if @item.discogs_release_id.present? && !discogs_preview %>
+        <p><%= link_to "Data provided by Discogs", discogs_release_url(@item), rel: "noopener noreferrer" %></p>
       <% end %>
       <% if @item.tracks.any? %>
         <section class="tracklist" aria-labelledby="tracklist-heading">

@@ -12,6 +12,9 @@ class CatalogAccount < ApplicationRecord
   validates :email, presence: true, uniqueness: true, length: { maximum: 254 }, format: { with: URI::MailTo::EMAIL_REGEXP }
   validates :password, length: { minimum: 12 }, if: -> { password.present? }
   validates :theme, inclusion: { in: THEMES }
+  validates :collection_view, inclusion: { in: ItemListing::PAGE_SIZES.keys }
+  validates :grid_page_size, inclusion: { in: ItemListing::PAGE_SIZES.fetch("grid") }
+  validates :list_page_size, inclusion: { in: ItemListing::PAGE_SIZES.fetch("list") }
   validates :display_name, length: { maximum: DISPLAY_NAME_LIMIT }
   validate :validate_google_avatar_url
 
@@ -26,6 +29,10 @@ class CatalogAccount < ApplicationRecord
 
   def session_key
     Digest::SHA256.hexdigest(password_digest)
+  end
+
+  def page_size_for(view)
+    view == "list" ? list_page_size : grid_page_size
   end
 
   private

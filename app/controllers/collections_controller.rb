@@ -7,6 +7,6 @@ class CollectionsController < ApplicationController
 
   def show
     @collection = Collection.visibility_public.find_by!(slug: params[:slug])
-    @listing = ItemListing.new(@collection, params)
+    @listing = ItemListing.new(@collection, params, account: current_account)
   end
 end

@@ -7,7 +7,7 @@ module Catalog
     end
 
     def show
-      @listing = ItemListing.new(@collection, params, private_search: true)
+      @listing = ItemListing.new(@collection, params, account: current_account, private_search: true)
     end
 
     def new

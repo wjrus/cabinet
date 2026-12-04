@@ -9,7 +9,6 @@
       <div class="collection-item-info">
         <h2><%= link_to item.title, item_path %></h2>
         <% if item.creator.present? %><p class="item-creator"><%= item.creator %></p><% end %>
-        <%= discogs_cover_attribution(item) if preview %>
       </div>
       <% if item.format.present? || item.year %>
         <p class="collection-item-meta">

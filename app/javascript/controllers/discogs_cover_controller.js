@@ -7,7 +7,7 @@ const observed = new Map()
 let observer
 
 export default class extends Controller {
-  static targets = ["placeholder", "image", "attribution"]
+  static targets = ["placeholder", "image"]
   static values = { url: String }
 
   connect() {
@@ -76,7 +76,6 @@ export default class extends Controller {
     image.addEventListener("load", () => {
       this.placeholderTarget.hidden = true
       image.hidden = false
-      if (this.hasAttributionTarget) this.attributionTarget.hidden = false
       this.imageEvents.abort()
     }, { once: true, signal })
     image.addEventListener("error", () => {
@@ -96,7 +95,6 @@ export default class extends Controller {
       this.imageTarget.hidden = true
       this.imageTarget.removeAttribute("src")
     }
-    if (this.hasAttributionTarget) this.attributionTarget.hidden = true
   }
 
   stopObserving() {

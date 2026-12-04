@@ -1,0 +1,25 @@
+<details class="account-menu">
+  <summary class="site-nav-link site-nav-account" aria-label="Account">
+    <%= render "shared/account_avatar", account: account %>
+    <span class="site-nav-account-label">Account</span>
+  </summary>
+  <div class="account-menu-panel">
+    <%= form_with url: account_path, method: :patch, data: { turbo: false } do %>
+      <fieldset class="account-theme">
+        <legend>Theme</legend>
+        <div class="account-theme-choices">
+          <% CatalogAccount::THEMES.each do |choice| %>
+            <% selected = theme == choice %>
+            <%= button_tag choice.humanize, type: "submit", name: "catalog_account[theme]", value: choice,
+              class: ["button", ("selected" if selected)], aria: { pressed: selected } %>
+          <% end %>
+        </div>
+      </fieldset>
+    <% end %>
+    <div class="account-menu-links">
+      <%= link_to "Account settings", account_path, class: "site-nav-link",
+        aria: { current: ("page" if current_page?(account_path)) } %>
+      <%= button_to "Sign out", session_path, method: :delete, class: "site-nav-link account-sign-out" %>
+    </div>
+  </div>
+</details>

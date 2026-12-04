@@ -99,6 +99,16 @@ test("ignores absent artwork and thumbnail links outside the allowed HTTPS CDN",
   assert.deepEqual(cards.map(card => card.results), cards.map(() => [null]))
 })
 
+test("accepts only the corresponding same-origin image route for a relayed cover", async () => {
+  const endpoint = "/my/collections/1/items/2/discogs_cover"
+  const responses = [`${endpoint}/image`, `${endpoint}/image?download=1`, "/covers/2/thumb", `//other.example.org${endpoint}/image`]
+  const { queue, advance } = scheduler(() => result(responses.shift()))
+  const cards = responses.map((_, index) => ({ ...entry(String(index), 0), url: `https://example.org${endpoint}` }))
+  cards.forEach(card => queue.enqueue(card))
+  await advance(1100 * cards.length)
+  assert.deepEqual(cards.map(card => card.results), [[`https://example.org${endpoint}/image`], [null], [null], [null]])
+})
+
 function scheduler(response) {
   const calls = []
   const timers = new Map()

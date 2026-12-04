@@ -10,12 +10,3 @@
   height: 100%;
   object-fit: contain;
 }
-
-.discogs-cover-attribution {
-  color: var(--muted);
-  font-size: .875rem;
-}
-
-.admin-item-list .discogs-cover-attribution {
-  margin: 0 .8rem .55rem;
-}

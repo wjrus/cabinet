@@ -25,8 +25,64 @@
   text-decoration: underline;
 }
 
-.site-nav-account {
+.account-menu {
+  position: relative;
+}
+
+.account-menu .site-nav-account {
+  list-style: none;
   color: var(--ink);
+  cursor: pointer;
+}
+
+.account-menu summary::-webkit-details-marker { display: none; }
+
+.account-menu summary::after {
+  content: "";
+  width: .43rem;
+  height: .43rem;
+  margin-inline-start: .1rem;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  rotate: 45deg;
+  translate: 0 -.12rem;
+}
+
+.account-menu[open] .site-nav-account {
+  background: var(--paper);
+}
+
+.account-menu[open] summary::after {
+  rotate: 225deg;
+  translate: 0 .08rem;
+}
+
+.account-menu-panel {
+  position: absolute;
+  z-index: 10;
+  inset-block-start: calc(100% + .3rem);
+  inset-inline-end: 0;
+  width: min(16rem, calc(100vw - 2rem));
+  padding: .7rem;
+  border: 1px solid var(--line);
+  border-radius: .55rem;
+  background: var(--surface);
+  box-shadow: 0 .4rem 1.2rem #0002;
+}
+
+.account-menu-links {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin-block-start: .65rem;
+  padding-block-start: .4rem;
+  border-block-start: 1px solid var(--line);
+}
+
+.account-sign-out {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
 }
 
 .account-avatar {
@@ -56,15 +112,6 @@
   max-width: 48rem;
 }
 
-.account-profile {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1rem;
-  align-items: center;
-  justify-content: space-between;
-  margin-block-end: 1rem;
-}
-
 .account-identity {
   display: flex;
   gap: .75rem;
@@ -90,39 +137,27 @@
 }
 
 .account-theme legend {
-  margin-block-end: .75rem;
+  margin-block-end: .4rem;
   padding: 0;
-  font: 400 1.65rem/1.2 var(--heading);
+  color: var(--muted);
+  font-size: .875rem;
+  font-weight: 650;
 }
 
 .account-theme-choices {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: .55rem;
+  gap: .25rem;
 }
 
-.account-theme-choice {
-  display: flex;
-  gap: .55rem;
-  align-items: baseline;
-  min-height: 3.1rem;
-  padding: .6rem .7rem;
-  border: 1px solid var(--line);
-  border-radius: .35rem;
-  cursor: pointer;
+.account-theme-choices .button {
+  min-height: 2.75rem;
+  padding-inline: .3rem;
 }
 
-.account-theme-choice:hover, .account-theme-choice:has(input:checked) {
-  background: var(--paper);
-  border-color: var(--muted);
-}
-
-.account-theme-choice input {
-  margin: 0;
-}
-
-.account-theme-choice .field-help {
-  display: block;
+.account-theme-choices [aria-pressed="true"] {
+  text-decoration: underline;
+  text-underline-offset: .15em;
 }
 
 @media (max-width: 32rem) {
@@ -135,8 +170,9 @@
   }
 
   .site-header .site-nav { gap: .12rem; }
+  .site-header-signed-in .site-nav { width: 100%; }
 
   .site-nav-link { padding-inline: .5rem; }
+  .account-menu { margin-inline-start: auto; }
   .site-nav-account-label { display: none; }
-  .account-theme-choices { grid-template-columns: minmax(0, 1fr); }
 }

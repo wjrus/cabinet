@@ -39,10 +39,7 @@
               <% admin_current = current_page?(admin_root_path) ? "page" : ("location" if controller_path.start_with?("admin/")) %>
               <%= link_to "Admin", admin_root_path, class: "site-nav-link", aria: { current: admin_current } %>
             <% end %>
-            <%= link_to account_path, class: "site-nav-link site-nav-account", aria: { label: "Account", current: ("page" if current_page?(account_path)) } do %>
-              <%= render "shared/account_avatar", account: account %>
-              <span class="site-nav-account-label">Account</span>
-            <% end %>
+            <%= render "shared/account_menu", account: account, theme: theme %>
           <% else %>
             <%= link_to "Sign in", new_session_path, class: "nav-button", aria: { current: ("page" if current_page?(new_session_path)) } %>
           <% end %>

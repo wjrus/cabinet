@@ -12,6 +12,7 @@ class AccountPreferencesTest < ActionDispatch::IntegrationTest
     assert_select "nav a[href=?]", new_session_path, text: "Sign in"
     assert_select "nav a[href=?]", account_path, count: 0
     assert_select "nav a[href=?]", my_collections_path, count: 0
+    assert_select ".account-menu", count: 0
 
     get account_path
     assert_redirected_to new_session_path
@@ -20,19 +21,34 @@ class AccountPreferencesTest < ActionDispatch::IntegrationTest
     assert_redirected_to new_session_path
   end
 
-  test "an account can change its theme but not its Google display name or email" do
+  test "the account menu saves the theme and returns to the same page" do
     account = CatalogAccount.create!(email: "account-admin@example.org", display_name: "Sample Operator", password: PASSWORD)
     sign_in(account)
+    get my_collections_path, params: { page: 2 }
+    assert_response :success
+    assert_select "nav a[href=?]", admin_root_path, text: "Admin"
+    assert_select 'nav summary[aria-label="Account"] .account-avatar', text: "S"
+    assert_select ".account-menu a[href=?]", account_path, text: "Account settings"
+    assert_select ".account-menu form[action=?] button", session_path, text: "Sign out"
+    assert_select '.account-menu form[action=?][data-turbo="false"]', account_path do
+      assert_select 'input[name="_method"][value="patch"]'
+      assert_select 'button[name="catalog_account[theme]"]', count: 3
+      assert_select 'button[value="system"][aria-pressed="true"]', text: "System"
+      assert_select 'button[value="light"][aria-pressed="false"]', text: "Light"
+      assert_select 'button[value="dark"][aria-pressed="false"]', text: "Dark"
+    end
+
     get account_path
     assert_response :success
     assert_includes response.headers.fetch("Cache-Control"), "no-store"
-    assert_select "nav a[href=?]", admin_root_path, text: "Admin"
-    assert_select 'input[name="catalog_account[theme]"][value="system"][checked]'
-    assert_select "form[action=?]", session_path
-    assert_select 'nav [aria-label="Account"] .account-avatar', text: "S"
+    assert_select 'main button[name="catalog_account[theme]"]', count: 0
 
-    patch account_path, params: { catalog_account: { theme: "dark", display_name: "Changed", email: "different@example.org" } }
-    assert_redirected_to account_path
+    previous_url = my_collections_url(page: 2)
+    patch account_path,
+      params: { catalog_account: { theme: "dark", display_name: "Changed", email: "different@example.org" } },
+      headers: { "Referer" => previous_url }
+    assert_response :see_other
+    assert_redirected_to previous_url
     assert_includes response.headers.fetch("Cache-Control"), "no-store"
     assert_equal "dark", account.reload.theme
     assert_equal "Sample Operator", account.display_name
@@ -40,6 +56,7 @@ class AccountPreferencesTest < ActionDispatch::IntegrationTest
     follow_redirect!
     assert_select 'html[data-theme="dark"]'
     assert_equal "all", dark_stylesheet["media"]
+    assert_select '.account-menu button[value="dark"][aria-pressed="true"]'
     get root_path
     assert_select 'html[data-theme="dark"]'
 
@@ -49,11 +66,20 @@ class AccountPreferencesTest < ActionDispatch::IntegrationTest
     assert_select 'html[data-theme="dark"]'
     assert_select "[role=alert]", text: /Theme must be System, Light, or Dark/
 
-    patch account_path, params: { catalog_account: { theme: "light" } }
+    patch account_path, params: { catalog_account: { theme: "light" } },
+      headers: { "Referer" => "https://example.org/leave" }
     assert_redirected_to account_path
     follow_redirect!
     assert_select 'html[data-theme="light"]'
     assert_nil dark_stylesheet
+
+    patch account_path, params: { catalog_account: { theme: "system" } }
+    assert_redirected_to account_path
+    follow_redirect!
+    assert_select 'html[data-theme="system"]'
+    assert_equal "(prefers-color-scheme: dark)", dark_stylesheet["media"]
+    assert_equal "system", account.reload.theme
+
     delete session_path
     assert_redirected_to root_path
     follow_redirect!
@@ -83,7 +109,7 @@ class AccountPreferencesTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "nav a[href=?]", my_collections_path, text: "My collections"
     assert_select "nav a[href=?]", admin_root_path, count: 0
-    assert_select 'nav [aria-label="Account"] img[src=?][referrerpolicy="no-referrer"]', AVATAR_URL
+    assert_select 'nav summary[aria-label="Account"] img[src=?][referrerpolicy="no-referrer"]', AVATAR_URL
     assert_not_includes response.body, "sample-listener@example.org"
 
     get account_path

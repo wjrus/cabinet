@@ -1,0 +1,22 @@
+<% discogs_releases = items.select { |item| item.discogs_release_id.present? }.uniq(&:discogs_release_id) %>
+<% musicbrainz = musicbrainz_source(items) %>
+<% cover_art = items.any? { |item| !item.cover.attached? && cover_art_url(item, collection).present? } %>
+<% if discogs_releases.any? || musicbrainz || cover_art %>
+  <footer class="collection-sources">
+    <% if discogs_releases.any? %>
+      <%= link_to "Data provided by Discogs", discogs_release_url(discogs_releases.first), rel: "noopener noreferrer" %>
+      <% if discogs_releases.many? %>
+        <details class="collection-release-links">
+          <summary>Release links</summary>
+          <ul>
+            <% discogs_releases.drop(1).each do |item| %>
+              <li><%= link_to item.title, discogs_release_url(item), rel: "noopener noreferrer" %></li>
+            <% end %>
+          </ul>
+        </details>
+      <% end %>
+    <% end %>
+    <% if musicbrainz %><%= link_to "MusicBrainz", musicbrainz.to_s, rel: "noopener noreferrer" %><% end %>
+    <% if cover_art %><%= link_to "Cover Art Archive", "https://coverartarchive.org/", rel: "noopener noreferrer" %><% end %>
+  </footer>
+<% end %>

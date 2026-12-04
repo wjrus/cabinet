@@ -22,6 +22,7 @@ class DiscogsCoverPreviewsTest < ActionDispatch::IntegrationTest
 
   teardown do
     Rails.cache = @previous_cache
+    DiscogsCoverCache::CACHE.delete(THUMBNAIL)
     ENV["DISCOGS_TOKEN"] = @previous_token
   end
 
@@ -30,7 +31,7 @@ class DiscogsCoverPreviewsTest < ActionDispatch::IntegrationTest
     get my_collection_path(@collection)
     assert_response :success
     assert_select '[data-controller="discogs-cover"] [data-discogs-cover-target="image"][hidden]'
-    assert_select 'a[data-discogs-cover-target="attribution"][href=?][hidden]', "https://www.discogs.com/release/#{RELEASE_ID}"
+    assert_select ".collection-sources a[href=?]", "https://www.discogs.com/release/#{RELEASE_ID}"
 
     get collection_path(@collection.slug)
     assert_response :success
@@ -43,7 +44,7 @@ class DiscogsCoverPreviewsTest < ActionDispatch::IntegrationTest
     get preview_path, as: :json
     assert_response :success
     assert_includes response.headers.fetch("Cache-Control"), "no-store"
-    assert_equal({ "thumbnail_url" => THUMBNAIL }, response.parsed_body)
+    assert_equal({ "thumbnail_url" => image_path }, response.parsed_body)
     assert_nil @item.reload.cover_art_mbid
     assert_not @item.public_cover_art?
   end
@@ -61,6 +62,28 @@ class DiscogsCoverPreviewsTest < ActionDispatch::IntegrationTest
     assert_select '[data-controller="discogs-cover"]', count: 0
     get preview_path, as: :json
     assert_response :not_found
+    get image_path
+    assert_response :not_found
+  end
+
+  test "Cabinet serves cached image bytes and an attached photo overrides the Discogs preview" do
+    jpeg = Vips::Image.black(8, 8, bands: 3).write_to_buffer(".jpg").b
+    DiscogsCoverCache::CACHE.write(THUMBNAIL, DiscogsCoverCache::Cover.new(body: jpeg, content_type: "image/jpeg"), expires_in: 6.hours)
+    sign_in(@owner)
+
+    get image_path
+    assert_response :success
+    assert_equal "image/jpeg", response.media_type
+    assert_equal jpeg, response.body.b
+    assert_includes response.headers.fetch("Cache-Control"), "no-store"
+
+    @item.cover.attach(io: StringIO.new(jpeg), filename: "sample.jpg", content_type: "image/jpeg")
+    get preview_path, as: :json
+    assert_equal({ "thumbnail_url" => nil }, response.parsed_body)
+    get image_path
+    assert_response :not_found
+  ensure
+    @item.cover.purge if @item.cover.attached?
   end
 
   test "saved archive art takes precedence and keeps its own public setting" do
@@ -82,6 +105,10 @@ class DiscogsCoverPreviewsTest < ActionDispatch::IntegrationTest
 
   def preview_path
     my_collection_item_discogs_cover_path(@collection, @item)
+  end
+
+  def image_path
+    image_my_collection_item_discogs_cover_path(@collection, @item)
   end
 
   def sign_in(account)

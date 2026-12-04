@@ -19,15 +19,25 @@
   <% if @collection.items_count.positive? %>
     <div class="collection-browse-toolbar">
       <%= render "shared/item_filters", collection: @collection, listing: @listing, destination: collection_path(@collection.slug) %>
-      <nav class="collection-view-switch" aria-label="Collection view">
-        <% %w[grid list].each do |view| %>
-          <% selected = @listing.view == view %>
-          <%= link_to view.humanize, collection_path(@collection.slug, @listing.params_for(view: view)),
-            class: ["button", ("selected" if selected)], aria: { current: ("page" if selected) } %>
-        <% end %>
-      </nav>
+      <div class="collection-browse-controls">
+        <nav class="collection-view-switch" aria-label="Collection view">
+          <% ItemListing::PAGE_SIZES.each_key do |view| %>
+            <% selected = @listing.view == view %>
+            <% classes = ["button", ("selected" if selected)] %>
+            <% current = { current: ("page" if selected) } %>
+            <% if current_account %>
+              <%= button_to view.humanize, collection_preference_path, method: :patch, class: classes, aria: current.merge(pressed: selected),
+                params: @listing.filter_params.merge(collection_id: @collection.id, page: @listing.page, view: view) %>
+            <% else %>
+              <%= link_to view.humanize, collection_path(@collection.slug, @listing.params_for(view: view)), class: classes, aria: current %>
+            <% end %>
+          <% end %>
+        </nav>
+        <%= render "shared/page_sizes", collection: @collection, listing: @listing, destination: collection_path(@collection.slug), catalog: false %>
+      </div>
     </div>
   <% end %>
+  <%= render "shared/pagination", listing: @listing, destination: collection_path(@collection.slug), label: "Pagination above results" %>
   <% if @listing.items.empty? %>
     <div class="empty-state collection-empty-state">
       <p><%= @collection.items_count.zero? ? "No items in this collection yet" : "No items match these filters" %></p>
@@ -48,11 +58,11 @@
             <% if item.format.present? || item.year %>
               <p class="item-meta"><%= [item.format.presence, item.year].compact.join(" · ") %></p>
             <% end %>
-            <%= discogs_cover_attribution(item) if preview %>
           </div>
         <% end %>
       <% end %>
     </div>
   <% end %>
-  <%= render "shared/pagination", listing: @listing, destination: collection_path(@collection.slug) %>
+  <%= render "shared/collection_sources", collection: @collection, items: @listing.items %>
+  <%= render "shared/pagination", listing: @listing, destination: collection_path(@collection.slug), label: "Pagination below results" %>
 </section>

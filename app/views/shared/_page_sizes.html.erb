@@ -1,0 +1,19 @@
+<% signed_in = current_account.present? %>
+<%= form_with url: (signed_in ? collection_preference_path : destination), method: (signed_in ? :patch : :get), class: "collection-page-sizes" do |form| %>
+  <% listing.filter_params.each do |key, value| %>
+    <%= form.hidden_field key, value: value, id: nil %>
+  <% end %>
+  <%= form.hidden_field :view, value: listing.view, id: nil %>
+  <% if signed_in %>
+    <%= form.hidden_field :collection_id, value: collection.id, id: nil %>
+    <%= form.hidden_field :surface, value: "catalog", id: nil if catalog %>
+  <% end %>
+  <div role="group" aria-label="Items per page">
+    <span>Per page</span>
+    <% listing.page_sizes.each do |size| %>
+      <% selected = size == listing.per_page %>
+      <%= button_tag size, type: "submit", name: "per_page", value: size,
+        class: ["button", ("selected" if selected)], aria: { pressed: selected } %>
+    <% end %>
+  </div>
+<% end %>

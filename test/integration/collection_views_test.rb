@@ -18,6 +18,7 @@ class CollectionViewsTest < ActionDispatch::IntegrationTest
       assert_current_view "Grid"
       assert_select ".item-grid .item-card h2", text: item.title
       assert_select ".collection-item-list", count: 0
+      assert_select "nav.pagination", count: 0
     end
 
     get view_link("List")["href"]
@@ -38,7 +39,8 @@ class CollectionViewsTest < ActionDispatch::IntegrationTest
   end
 
   test "view links and pagination preserve the current search, filter and sort" do
-    records = Array.new(ItemListing::PER_PAGE + 1) do |index|
+    per_page = ItemListing::PAGE_SIZES.fetch("list").first
+    records = Array.new(per_page + 1) do |index|
       @collection.items.create!(title: "Harbor series %02d" % index, format: "7″ Vinyl")
     end
     @collection.items.create!(title: "Harbor series wrong size", format: "12″ Vinyl")
@@ -51,20 +53,57 @@ class CollectionViewsTest < ActionDispatch::IntegrationTest
       assert_select "a[href=?]", collection_item_path(@collection.slug, records.last, view: "list"), text: records.last.title
     end
 
-    grid_query = link_query(view_link("Grid"))
-    assert_equal filters.merge("page" => "2"), grid_query.except("view")
-    assert_includes [ nil, "grid" ], grid_query["view"]
-    assert_equal filters.merge("view" => "list", "page" => "2"), link_query(view_link("List"))
+    grid_per_page = ItemListing::PAGE_SIZES.fetch("grid").first.to_s
+    assert_equal filters.merge("view" => "grid", "page" => "2", "per_page" => grid_per_page), link_query(view_link("Grid"))
+    list_params = filters.merge("view" => "list", "per_page" => per_page.to_s)
+    assert_equal list_params.merge("page" => "2"), link_query(view_link("List"))
     assert_select 'form.item-filters input[type="hidden"][name="view"][value="list"]', count: 1
 
-    previous = css_select('nav[aria-label="Pages"] a[rel="prev"]').sole
-    assert_equal filters.merge("view" => "list", "page" => "1"), link_query(previous)
-    get previous["href"]
+    assert_select 'nav.pagination[aria-label="Pagination above results"]', count: 1
+    assert_select 'nav.pagination[aria-label="Pagination below results"]', count: 1
+    assert_select 'nav.pagination span[aria-current="page"]', text: "2", count: 2
+    assert_select 'nav.pagination span[aria-disabled="true"][aria-label="Next page"]', count: 2
+    assert_select 'nav.pagination span[aria-disabled="true"][aria-label="Last page"]', count: 2
+    assert_select 'nav.pagination a[rel="next"]', count: 0
+
+    previous_links = css_select('nav.pagination a[rel="prev"]')
+    assert_equal [ list_params.merge("page" => "1") ] * 2, previous_links.map { |link| link_query(link) }
+    get previous_links.first["href"]
     assert_response :success
     assert_current_view "List"
-    assert_select ".collection-item-list .collection-item-row", count: ItemListing::PER_PAGE
-    next_page = css_select('nav[aria-label="Pages"] a[rel="next"]').sole
-    assert_equal filters.merge("view" => "list", "page" => "2"), link_query(next_page)
+    assert_select ".collection-item-list .collection-item-row", count: per_page
+    assert_select 'nav.pagination span[aria-current="page"]', text: "1", count: 2
+    assert_select 'nav.pagination span[aria-disabled="true"][aria-label="First page"]', count: 2
+    assert_select 'nav.pagination span[aria-disabled="true"][aria-label="Previous page"]', count: 2
+    assert_select 'nav.pagination a[rel="prev"]', count: 0
+    next_links = css_select('nav.pagination a[rel="next"]')
+    assert_equal [ list_params.merge("page" => "2") ] * 2, next_links.map { |link| link_query(link) }
+  end
+
+  test "long public and managed lists link to adjacent and boundary pages with gaps" do
+    per_page = ItemListing::PAGE_SIZES.fetch("list").first
+    @collection.items.insert_all!(Array.new(per_page * 14) { |index| { title: "Harbor pressing #{index}" } })
+    Collection.reset_counters(@collection.id, :items)
+
+    sign_in(@owner)
+    [ collection_path(@collection.slug), my_collection_path(@collection) ].each do |path|
+      get path, params: { view: "list", per_page: per_page, page: "7" }
+      assert_response :success
+      assert_select 'nav.pagination span[aria-current="page"]', text: "7", count: 2
+      assert_select 'nav.pagination .pagination-gap[aria-hidden="true"]', text: "…", count: 4
+      assert_select 'nav.pagination a[aria-label="Page 2"]', count: 2
+      assert_select 'nav.pagination a[aria-label="Page 6"]', count: 2
+      assert_select 'nav.pagination a[aria-label="Page 8"]', count: 2
+      assert_select 'nav.pagination a[aria-label="Page 10"]', count: 0
+      { "First page" => "1", "Last page" => "14" }.each do |label, page|
+        boundary_links = css_select("nav.pagination a[aria-label=\"#{label}\"]")
+        assert_equal 2, boundary_links.size
+        boundary_links.each do |link|
+          assert_equal path, URI.parse(link["href"]).path
+          assert_equal page, link_query(link)["page"]
+        end
+      end
+    end
   end
 
   test "a list row enables an imported cover preview only for the collection owner" do

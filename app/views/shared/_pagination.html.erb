@@ -1,11 +1,29 @@
-<% if listing.page > 1 || listing.more %>
-  <nav class="pagination" aria-label="Pages">
-    <% if listing.page > 1 %>
-      <%= link_to "Previous page", "#{destination}?#{listing.params_for(listing.page - 1).to_query}", rel: "prev", class: "button" %>
-    <% end %>
-    <p>Page <%= listing.page %></p>
-    <% if listing.more %>
-      <%= link_to "Next page", "#{destination}?#{listing.params_for(listing.page + 1).to_query}", rel: "next", class: "button" %>
-    <% end %>
+<% if listing.total_pages > 1 %>
+  <% controls = [
+    ["« First", 1, "First page"],
+    ["‹ Prev", listing.page - 1, "Previous page", "prev"],
+    *listing.page_numbers.map { |number| [number, number, "Page #{number}"] },
+    ["Next ›", listing.page + 1, "Next page", "next"],
+    ["Last »", listing.total_pages, "Last page"]
+  ] %>
+  <nav class="pagination" aria-label="<%= label %>">
+    <ul role="list">
+      <% controls.each do |text, page, accessible_label, relation| %>
+        <% if page.nil? %>
+          <li class="pagination-gap" aria-hidden="true">…</li>
+        <% else %>
+          <li>
+            <% if text == listing.page %>
+              <span class="button selected" aria-current="page"><%= text %></span>
+            <% elsif page == listing.page || !page.between?(1, listing.total_pages) %>
+              <span class="button" role="link" aria-disabled="true" aria-label="<%= accessible_label %>"><%= text %></span>
+            <% else %>
+              <% url = [destination, listing.params_for(page).to_query.presence].compact.join("?") %>
+              <%= link_to text, url, class: "button", rel: relation, aria: { label: accessible_label } %>
+            <% end %>
+          </li>
+        <% end %>
+      <% end %>
+    </ul>
   </nav>
 <% end %>

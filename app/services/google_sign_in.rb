@@ -8,7 +8,11 @@ class GoogleSignIn
   end
 
   def self.allowed_email?(email)
-    ENV.fetch("CABINET_ADMIN_EMAILS", "").split(",").any? { |entry| entry.strip.casecmp?(email) }
+    admin_emails.include?(email.to_s.downcase)
+  end
+
+  def self.admin_emails
+    ENV.fetch("CABINET_ADMIN_EMAILS", "").split(",").filter_map { |entry| entry.strip.downcase.presence }.uniq
   end
 
   def self.authenticate(auth)

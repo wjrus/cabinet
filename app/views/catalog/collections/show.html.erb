@@ -18,7 +18,13 @@
     </div>
   </header>
   <section class="content-section" aria-label="Manage items">
-    <%= render "shared/item_filters", collection: @collection, listing: @listing, destination: my_collection_path(@collection) %>
+    <div class="collection-browse-toolbar">
+      <%= render "shared/item_filters", collection: @collection, listing: @listing, destination: my_collection_path(@collection) %>
+      <% if @collection.items_count.positive? %>
+        <%= render "shared/page_sizes", collection: @collection, listing: @listing, destination: my_collection_path(@collection), catalog: true %>
+      <% end %>
+    </div>
+    <%= render "shared/pagination", listing: @listing, destination: my_collection_path(@collection), label: "Pagination above results" %>
     <% if @listing.items.any? %>
       <ul class="admin-item-list" role="list">
         <% @listing.items.each do |item| %>
@@ -29,7 +35,6 @@
               <div><strong><%= item.title %></strong><% if item.creator.present? %><span><%= item.creator %></span><% end %></div>
               <div class="admin-item-format"><%= [item.format.presence, item.year].compact.join(" · ") %></div>
             <% end %>
-            <%= discogs_cover_attribution(item) if preview %>
           <% end %>
         <% end %>
       </ul>
@@ -39,6 +44,7 @@
         <% if @collection.items_count.zero? %><%= link_to "Add the first item", new_my_collection_item_path(@collection), class: "button" %><% end %>
       </div>
     <% end %>
-    <%= render "shared/pagination", listing: @listing, destination: my_collection_path(@collection) %>
+    <%= render "shared/collection_sources", collection: @collection, items: @listing.items %>
+    <%= render "shared/pagination", listing: @listing, destination: my_collection_path(@collection), label: "Pagination below results" %>
   </section>
 </div>

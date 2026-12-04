@@ -2,33 +2,11 @@
 <div class="shell editor-page account-page">
   <header class="page-intro"><h1>Account</h1></header>
 
-  <div class="form-panel account-profile">
-    <div class="account-identity">
-      <%= render "shared/account_avatar", account: @account %>
-      <div>
-        <h2><%= @account.display_name.presence || @account.email %></h2>
-        <% if @account.display_name.present? %><p><%= @account.email %></p><% end %>
-      </div>
+  <div class="form-panel account-identity">
+    <%= render "shared/account_avatar", account: @account %>
+    <div>
+      <h2><%= @account.display_name.presence || @account.email %></h2>
+      <% if @account.display_name.present? %><p><%= @account.email %></p><% end %>
     </div>
-    <%= button_to "Sign out", session_path, method: :delete, class: "button" %>
   </div>
-
-  <%= form_with model: @account, url: account_path, method: :patch, class: "editor-form form-panel", data: { turbo: false } do |form| %>
-    <%= render "shared/errors", record: @account %>
-    <fieldset class="account-theme">
-      <legend>Appearance</legend>
-      <div class="account-theme-choices">
-        <% CatalogAccount::THEMES.each do |theme| %>
-          <label class="account-theme-choice">
-            <%= form.radio_button :theme, theme, required: true %>
-            <span>
-              <strong><%= theme.humanize %></strong>
-              <% if theme == "system" %><span class="field-help">Follow your device</span><% end %>
-            </span>
-          </label>
-        <% end %>
-      </div>
-    </fieldset>
-    <div class="actions"><%= form.submit "Save preferences", class: "button primary" %></div>
-  <% end %>
 </div>

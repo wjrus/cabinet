@@ -87,7 +87,7 @@ export class DiscogsCoverQueue {
         this.handleRateLimit(entry, response.headers.get("Retry-After"))
       } else {
         const payload = response.ok ? await response.json() : null
-        if (!request.signal.aborted) this.finish(entry, discogsThumbnail(payload?.thumbnail_url))
+        if (!request.signal.aborted) this.finish(entry, discogsThumbnail(payload?.thumbnail_url, entry.url))
       }
     } catch {
       if (!request.signal.aborted) this.finish(entry, null)
@@ -122,10 +122,16 @@ function retryAfterDelay(retryAfter) {
   return Number.isFinite(delay) ? Math.max(MIN_REQUEST_INTERVAL, delay) : DEFAULT_RETRY_DELAY
 }
 
-function discogsThumbnail(value) {
+function discogsThumbnail(value, endpoint) {
   if (typeof value !== "string" || value.length > 2048) return null
 
   try {
+    if (value.startsWith("/")) {
+      const requestUrl = new URL(endpoint)
+      const expectedImage = new URL(`${requestUrl.pathname}/image`, requestUrl.origin)
+      return new URL(value, requestUrl).href === expectedImage.href ? expectedImage.href : null
+    }
+
     const url = new URL(value)
     if (url.origin === "https://i.discogs.com" && !url.username && !url.password && !url.search && !url.hash &&
       /\.(?:jpe?g|png|webp)$/i.test(url.pathname)) return url.href
