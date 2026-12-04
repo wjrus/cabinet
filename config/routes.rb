@@ -22,6 +22,9 @@ Rails.application.routes.draw do
     resources :collections do
       resource :discogs_import, only: %i[new create]
       resource :csv_export, only: %i[new show], controller: "collection_exports"
+      resource :sleeve_scan, only: %i[show create update] do
+        get :items
+      end
       resources :items, except: %i[index show] do
         resource :discogs_cover, only: :show do
           get :image

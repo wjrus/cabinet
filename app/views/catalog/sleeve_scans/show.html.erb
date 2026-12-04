@@ -1,0 +1,130 @@
+<% use_title "Scan vinyl sleeves" %>
+<div class="shell sleeve-scan" data-controller="sleeve-scan"
+     data-sleeve-scan-items-url-value="<%= items_my_collection_sleeve_scan_path(@collection) %>"
+     data-action="cover:selection->sleeve-scan#selectionChanged turbo:before-visit@document->sleeve-scan#confirmNavigation turbo:before-cache@document->sleeve-scan#releaseCamera beforeunload@window->sleeve-scan#beforeUnload keydown@window->sleeve-scan#shortcut">
+  <header class="page-intro collection-intro">
+    <nav aria-label="Breadcrumb" class="breadcrumbs"><%= link_to @collection.name, my_collection_path(@collection) %></nav>
+    <div class="collection-title-row">
+      <h1>Scan vinyl sleeves</h1>
+      <p data-sleeve-scan-target="count" hidden></p>
+    </div>
+  </header>
+  <noscript><p>Enable JavaScript to use the camera and crop tools.</p></noscript>
+
+  <div class="sleeve-scan-workspace">
+    <section class="sleeve-scan-panel sleeve-scan-camera-panel" aria-labelledby="sleeve-camera-heading">
+      <h2 id="sleeve-camera-heading">Camera</h2>
+      <div class="sleeve-scan-camera" data-sleeve-scan-target="camera">
+        <video autoplay muted playsinline aria-label="Live camera preview" data-sleeve-scan-target="video"
+               data-action="loadeddata->sleeve-scan#frameReady resize->sleeve-scan#frameReady" hidden></video>
+        <div class="sleeve-scan-guide" aria-hidden="true" data-sleeve-scan-target="guide" hidden></div>
+        <p data-sleeve-scan-target="cameraPlaceholder">Mount the iPhone above the sleeve with its rear camera facing down.</p>
+      </div>
+      <div class="actions">
+        <button type="button" class="button" data-sleeve-scan-target="start" data-action="sleeve-scan#startCamera">Use camera</button>
+        <label class="field sleeve-scan-device" data-sleeve-scan-target="deviceField" hidden>
+          <span>Camera source</span>
+          <select data-sleeve-scan-target="device" data-action="change->sleeve-scan#startCamera"></select>
+        </label>
+        <button type="button" class="button" data-sleeve-scan-target="stop" data-action="sleeve-scan#stopCamera" hidden>Stop camera</button>
+      </div>
+      <p class="sleeve-scan-help" role="status" data-sleeve-scan-target="cameraStatus"></p>
+      <div class="actions">
+        <button type="button" class="button" data-side="front" aria-keyshortcuts="Alt+Shift+F"
+                data-sleeve-scan-target="capture" data-action="sleeve-scan#capture" disabled>Capture front</button>
+        <button type="button" class="button" data-side="back" aria-keyshortcuts="Alt+Shift+B"
+                data-sleeve-scan-target="capture" data-action="sleeve-scan#capture" disabled>Capture back</button>
+      </div>
+      <p class="sleeve-scan-help" role="status" data-sleeve-scan-target="captureStatus"></p>
+      <details class="sleeve-scan-help">
+        <summary>Rig and keyboard setup</summary>
+        <p>In Camera source, choose your iPhone. Turn off Center Stage and other video effects in the Mac menu bar. Frame each sleeve against a matte, contrasting surface with all four edges visible.</p>
+        <p>Use Option-Shift-F to capture the front, Option-Shift-B for the back, and Option-Shift-S to save.</p>
+      </details>
+    </section>
+
+    <section class="sleeve-scan-panel sleeve-scan-record-panel" aria-labelledby="sleeve-record-heading">
+      <h2 id="sleeve-record-heading">Record</h2>
+      <p class="sleeve-scan-help" role="status" data-sleeve-scan-target="saved"></p>
+      <div class="sleeve-scan-search" data-sleeve-scan-target="lookup">
+        <label class="field">
+          <span>Find an existing record</span>
+          <input type="search" autocomplete="off" placeholder="Title, artist, barcode, or catalog number"
+                 data-sleeve-scan-target="query" data-action="input->sleeve-scan#queueSearch">
+        </label>
+        <div class="actions">
+          <label class="field">
+            <span>Size</span>
+            <select data-sleeve-scan-target="formatFilter" data-action="change->sleeve-scan#search">
+              <option value="">All sizes</option>
+              <%= options_for_select(@collection.effective_format_choices) %>
+              <option value="unspecified">Unspecified</option>
+            </select>
+          </label>
+          <label class="check-line">
+            <input type="checkbox" checked data-sleeve-scan-target="missing" data-action="change->sleeve-scan#search">
+            Missing a sleeve photo
+          </label>
+        </div>
+        <p class="sleeve-scan-help" role="status" data-sleeve-scan-target="resultsStatus"></p>
+        <ul class="sleeve-scan-matches" aria-label="Matching records" data-sleeve-scan-target="results"
+            data-action="click->sleeve-scan#selectRecord"></ul>
+        <button type="button" class="button" data-sleeve-scan-target="more" data-action="sleeve-scan#loadMore" hidden>More records</button>
+        <button type="button" class="button" data-action="sleeve-scan#addRecord">Add a new record</button>
+      </div>
+      <div class="sleeve-scan-record" data-sleeve-scan-target="selected" hidden>
+        <h3 data-sleeve-scan-target="recordTitle"></h3>
+        <p data-sleeve-scan-target="recordDetails"></p>
+        <p data-sleeve-scan-target="recordPhotos"></p>
+        <div class="actions">
+          <button type="submit" form="sleeve-scan-form" class="button primary" aria-keyshortcuts="Alt+Shift+S"
+                  data-sleeve-scan-target="saveButton" disabled>Save scans</button>
+          <button type="button" class="button" data-sleeve-scan-target="changeRecord" data-action="sleeve-scan#changeRecord">Choose another record</button>
+          <a data-sleeve-scan-target="edit" hidden>Edit item</a>
+        </div>
+        <p class="sleeve-scan-help" role="status" data-sleeve-scan-target="saveStatus"></p>
+      </div>
+    </section>
+    <% item = @collection.items.build %>
+    <%= form_with model: item, scope: :item, url: my_collection_sleeve_scan_path(@collection), id: "sleeve-scan-form", class: "sleeve-scan-form", data: {
+          turbo: false, sleeve_scan_target: "form", action: "submit->sleeve-scan#save"
+        } do |form| %>
+      <fieldset class="sleeve-scan-panel sleeve-scan-review" aria-labelledby="sleeve-review-heading" data-sleeve-scan-target="review" hidden disabled>
+        <h2 id="sleeve-review-heading">Review scans</h2>
+        <fieldset class="sleeve-scan-new-fields" aria-label="New record details" data-sleeve-scan-target="newFields" hidden disabled>
+          <label class="field">
+            <span>Title</span>
+            <%= form.text_field :title, required: true, maxlength: 240, data: { sleeve_scan_target: "newTitle" } %>
+          </label>
+          <label class="field">
+            <span>Artist</span>
+            <%= form.text_field :creator, maxlength: 160 %>
+          </label>
+          <label class="field">
+            <span>Size</span>
+            <%= form.select :format, @collection.effective_format_choices, { include_blank: "Choose a size" },
+                  required: true, data: { sleeve_scan_target: "newFormat" } %>
+          </label>
+        </fieldset>
+        <div class="sleeve-scan-photos">
+          <% { "front" => :cover, "back" => :back_cover }.each do |side, attachment| %>
+            <section class="sleeve-scan-side" aria-label="<%= side.capitalize %> sleeve scan"
+                     data-side="<%= side %>" data-sleeve-scan-target="side">
+              <%= render "catalog/items/cover_input", form: form, item: item, attachment: attachment,
+                    label: "#{side.capitalize} scan", square: true, review: true, show_camera: false %>
+              <div class="actions">
+                <button type="button" class="button" data-side="<%= side %>" data-sleeve-scan-target="clear"
+                        data-action="sleeve-scan#clearSide" hidden>Clear <%= side %></button>
+                <label class="check-line" data-sleeve-scan-target="replaceField" hidden>
+                  <input type="checkbox" name="replace[]" value="<%= side %>" disabled
+                         data-sleeve-scan-target="replace" data-action="change->sleeve-scan#updateControls">
+                  Replace existing <%= side %> photo
+                </label>
+              </div>
+            </section>
+          <% end %>
+        </div>
+      </fieldset>
+    <% end %>
+  </div>
+</div>

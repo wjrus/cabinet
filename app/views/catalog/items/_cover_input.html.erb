@@ -3,7 +3,7 @@
 <% label = local_assigns.fetch(:label, "#{side.to_s.capitalize} cover photo") %>
 <% current_photo = side == :back ? item.back_cover : item.cover %>
 <% square = !!local_assigns[:square] %>
-<div class="cover-input" data-controller="cover" data-cover-auto-select-value="<%= square %>"
+<div class="cover-input" data-controller="cover" data-cover-auto-select-value="<%= square %>" data-cover-review-value="<%= !!local_assigns[:review] %>"
      data-action="turbo:before-cache@document->cover#beforeCache">
   <%= form.label attachment, label %>
   <% if item.persisted? && current_photo.attached? %>
@@ -14,13 +14,15 @@
   <% help_id = form.field_id(attachment, :help) %>
   <p id="<%= help_id %>" class="cover-input-help">
     Choose a JPEG, PNG, or WebP image up to 15 MB.
-    <% if square %>For automatic cropping, include all four edges of the cover against a contrasting background.<% end %>
+    <% if square && !local_assigns[:review] %>For automatic cropping, include all four edges of the cover against a contrasting background.<% end %>
   </p>
   <div class="cover-input-actions">
     <%= form.file_field attachment, accept: "image/jpeg,image/png,image/webp", aria: { describedby: help_id }, data: { cover_target: "file", action: "change->cover#choosePhoto" } %>
-    <input type="file" accept="image/*" capture="environment" hidden data-cover-target="camera" data-action="change->cover#capturePhoto">
-    <button type="button" class="cover-input-button" aria-label="Take a photo of the <%= side %> cover"
-            hidden data-cover-target="cameraButton" data-action="cover#openCamera">Take a photo</button>
+    <% if local_assigns.fetch(:show_camera, true) %>
+      <input type="file" accept="image/*" capture="environment" hidden data-cover-target="camera" data-action="change->cover#capturePhoto">
+      <button type="button" class="cover-input-button" aria-label="Take a photo of the <%= side %> cover"
+              hidden data-cover-target="cameraButton" data-action="cover#openCamera">Take a photo</button>
+    <% end %>
   </div>
   <p class="cover-input-status" role="status" data-cover-target="status"></p>
 
@@ -39,7 +41,7 @@
       <div class="cover-input-actions">
         <label class="cover-input-shape">
           Crop shape
-          <select data-cover-target="shape" data-action="change->cover#invalidateCrop">
+          <select data-cover-target="shape" data-action="change->cover#editCrop">
             <option value="natural" <%= "selected" unless square %>>Keep proportions</option>
             <option value="square" <%= "selected" if square %>>Square</option>
           </select>

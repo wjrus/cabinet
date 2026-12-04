@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_04_210000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_04_220000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -111,7 +111,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_210000) do
     t.string "discogs_release_id", limit: 20
     t.string "cover_art_mbid", limit: 36
     t.boolean "public_cover_art", default: false, null: false
+    t.uuid "sleeve_scan_id"
     t.index ["collection_id", "format"], name: "index_items_on_collection_id_and_format"
+    t.index ["collection_id", "sleeve_scan_id"], name: "index_items_on_collection_id_and_sleeve_scan_id", unique: true, where: "(sleeve_scan_id IS NOT NULL)"
     t.index ["collection_id", "title", "id"], name: "index_items_on_collection_id_and_title_and_id"
     t.check_constraint "NOT public_cover_art OR cover_art_mbid IS NOT NULL", name: "items_public_cover_art_requires_mbid"
     t.check_constraint "cover_art_mbid::text ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'::text", name: "items_valid_cover_art_mbid"

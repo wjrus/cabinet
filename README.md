@@ -30,6 +30,17 @@ Use **Item fields** in a collection’s settings to build its custom schema. Boo
 - Choose **Search from cover photo** to look up a photographed sleeve. Cabinet reads printed text on its own server using Tesseract with English training data. MusicBrainz receives the extracted search terms. Results depend on readable lettering, and you choose which pressing to use. [Tesseract documentation](https://tesseract-ocr.github.io/tessdoc/Installation.html)
 - Save an item before uploading an MP3 or FLAC file. Each upload can be up to 100 MiB, and starts private. In the audio settings, choose **Play on public item page** to publish that file on a public collection. The player streams the uploaded file and supports seeking. Upload a clip if you intend to share just a preview, and publish only audio you have permission to share.
 
+## Scan vinyl sleeves on a Mac
+
+Open a Vinyl collection under **My collections** and choose **Scan vinyl sleeves**. The workstation runs in the browser on Cabinet over HTTPS or on `localhost` during local development. Camera frames and crop adjustments stay in the browser until you save a record.
+
+1. Mount the iPhone with its rear camera square to the sleeve. Use a matte, contrasting backing and diffuse light. Start with USB, trust the Mac if prompted, and lock the phone. Choose **Use camera**, select the iPhone under **Camera source**, and turn off Center Stage and other video effects in the Mac menu bar. [Apple Continuity Camera setup](https://support.apple.com/en-au/102546)
+2. Work in stacks by size. Mark three heights on the mount and move the camera closer for 10″ and 7″ sleeves. Center each sleeve in the square guide with all four edges visible. Check the live resolution and read the small print on a saved back cover before settling on the jig distance.
+3. Find the exact record by title, artist, barcode, or catalog number. The default filter shows records missing a front or back photo of your own. If the record is absent, quick-add it or import your Discogs Collection CSV before scanning the stack.
+4. Capture the front, the back, or both. Check the straightened previews and adjust the crop corners as needed. You can also choose image files from disk. Save to move on while the camera stays open. Cabinet asks before replacing an uploaded photo on either side.
+
+The Mac keyboard shortcuts are **Option-Shift-F** for front, **Option-Shift-B** for back, and **Option-Shift-S** to save.
+
 ## Import and export
 
 - Request a **Collection** CSV from Discogs, then choose **Import Discogs CSV** in a Vinyl or Compact Disc collection. The same file can be used for both collections. Each import picks out matching copies and keeps their Discogs release IDs. Re-importing adds only missing copies. When you’re signed in, Cabinet loads available Discogs cover previews as you browse your collection. [Discogs export instructions](https://support.discogs.com/hc/en-us/articles/360007331534-How-Does-The-Collection-Feature-Work)

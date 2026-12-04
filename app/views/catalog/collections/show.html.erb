@@ -11,6 +11,7 @@
       </p>
     </div>
     <div class="actions">
+      <% if @collection.vinyl? %><%= link_to "Scan vinyl sleeves", my_collection_sleeve_scan_path(@collection), class: "button" %><% end %>
       <%= link_to "Settings", edit_my_collection_path(@collection), class: "button" %>
       <% if @collection.music? %><%= link_to "Import Discogs CSV", new_my_collection_discogs_import_path(@collection), class: "button" %><% end %>
       <%= link_to "Export CSV", new_my_collection_csv_export_path(@collection), class: "button" %>

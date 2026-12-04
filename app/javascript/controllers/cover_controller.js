@@ -13,14 +13,19 @@ export default class extends Controller {
     "adjustments", "result", "resultImage", "useButton", "previewButton", "originalButton", "status"
   ]
 
-  static values = { autoSelect: Boolean }
+  static values = { autoSelect: Boolean, review: Boolean }
 
-  connect() {
+  initialize() {
     this.revision = 0
     this.cropRevision = 0
     this.fileRevision = 0
+  }
+
+  connect() {
     this.canReplaceFile = typeof DataTransfer === "function"
-    this.cameraButtonTarget.hidden = !this.canReplaceFile || !("capture" in this.cameraTarget)
+    if (this.hasCameraButtonTarget) {
+      this.cameraButtonTarget.hidden = !this.canReplaceFile || !("capture" in this.cameraTarget)
+    }
   }
 
   disconnect() {
@@ -28,12 +33,11 @@ export default class extends Controller {
   }
 
   beforeCache() {
-    this.clearEditor()
-    this.fileTarget.value = ""
+    this.clearPhoto()
   }
 
   choosePhoto() {
-    this.loadPhoto(this.fileTarget.files[0])
+    return this.loadPhoto(this.fileTarget.files[0])
   }
 
   openCamera() {
@@ -45,28 +49,49 @@ export default class extends Controller {
     if (!file) return
 
     this.cameraTarget.value = ""
+    return this.loadCapturedPhoto(file)
+  }
+
+  async loadCapturedPhoto(file) {
     try {
-      this.replaceFile(file)
-      this.loadPhoto(file)
+      if (!this.reviewValue) this.replaceFile(file)
+      await this.loadPhoto(file)
     } catch {
       this.statusTarget.textContent = "Select the photo from your photo library to upload it."
     }
   }
 
+  clearPhoto() {
+    this.fileTarget.value = ""
+    if (this.hasCameraTarget) this.cameraTarget.value = ""
+    this.clearEditor()
+    this.notifySelection()
+  }
+
   async loadPhoto(file) {
     this.clearEditor()
-    if (!file) return
+    if (!file) {
+      this.notifySelection()
+      return
+    }
 
     const revision = this.revision
     const square = this.autoSelectValue
     this.shapeTarget.value = square ? "square" : "natural"
     this.originalFile = file
     this.originalUsable = ORIGINAL_TYPES.includes(file.type) && file.size <= MAX_UPLOAD_BYTES
-    this.setSelectionStatus(this.originalUsable ? "Original photo selected." : "This photo needs a JPEG copy or crop.")
-    if (!this.originalUsable) this.fileTarget.value = ""
+    if (this.reviewValue) {
+      this.fileTarget.value = ""
+      this.setSelectionStatus("Review the crop or choose the original photo.")
+      this.notifySelection()
+    } else {
+      this.setSelectionStatus(this.originalUsable ? "Original photo selected." : "This photo needs a JPEG copy or crop.")
+      if (!this.originalUsable) this.fileTarget.value = ""
+    }
 
     if (!this.canReplaceFile || file.size > MAX_PREVIEW_BYTES) {
       if (!this.originalUsable) this.statusTarget.textContent = "Choose a JPEG, PNG, or WebP image up to 15 MB."
+      else if (this.reviewValue) this.statusTarget.textContent = "Use a current browser to review the photo."
       return
     }
 
@@ -78,7 +103,7 @@ export default class extends Controller {
       await image.decode()
       if (revision !== this.revision) return
 
-      this.source = resizedCanvas(image, 2048)
+      this.source = resizedCanvas(image, this.reviewValue ? 4096 : 2048)
       this.display = resizedCanvas(this.source, 560)
       const sample = resizedCanvas(this.display, 300)
       const detected = detectCover(pixels(sample))
@@ -90,18 +115,27 @@ export default class extends Controller {
         ? "Check the detected edges. Drag a corner or use the arrow keys to adjust it."
         : "Drag each corner to the edge of the cover, or use the arrow keys to position it."
       this.originalButtonTarget.textContent = this.originalUsable ? "Use original photo" : "Use full photo as JPEG"
-      this.originalButtonTarget.hidden = this.originalUsable
+      this.originalButtonTarget.hidden = !this.reviewValue && this.originalUsable
       this.editorTarget.hidden = false
+      this.adjustmentsTarget.hidden = false
       this.adjustmentsTarget.open = true
       this.drawPhoto()
       if (square && detected?.confident) await this.renderCrop(true)
     } catch {
       if (revision !== this.revision) return
 
-      this.editorTarget.hidden = true
-      this.statusTarget.textContent = this.originalUsable
-        ? "Crop preview is unavailable. The original photo is selected."
-        : "This photo could not be opened. Choose a JPEG, PNG, or WebP image up to 15 MB."
+      const canUseOriginal = this.reviewValue && this.originalUsable
+      this.editorTarget.hidden = !canUseOriginal
+      this.adjustmentsTarget.hidden = canUseOriginal
+      if (canUseOriginal) {
+        this.originalButtonTarget.textContent = "Use original photo"
+        this.originalButtonTarget.hidden = false
+        this.statusTarget.textContent = "Crop preview is unavailable. Retake the photo or choose the original."
+      } else {
+        this.statusTarget.textContent = this.originalUsable
+          ? "Crop preview is unavailable. The original photo is selected."
+          : "This photo could not be opened. Choose a JPEG, PNG, or WebP image up to 15 MB."
+      }
     } finally {
       URL.revokeObjectURL(url)
     }
@@ -139,13 +173,13 @@ export default class extends Controller {
 
   moveCorner(index, x, y) {
     this.corners[index] = [Math.max(0, Math.min(1, x)), Math.max(0, Math.min(1, y))]
-    this.invalidateCrop()
+    this.editCrop()
     this.drawPhoto()
   }
 
   resetCorners() {
     this.corners = fullFrame()
-    this.invalidateCrop()
+    this.editCrop()
     this.drawPhoto()
   }
 
@@ -154,7 +188,7 @@ export default class extends Controller {
   }
 
   async renderCrop(automatic) {
-    this.invalidateCrop()
+    this.editCrop()
     if (!isCoverQuadrilateral(this.corners)) {
       this.statusTarget.textContent = "Check that the four corners are in order and mark a large enough area."
       return
@@ -166,7 +200,7 @@ export default class extends Controller {
 
     try {
       const [width, height] = coverOutputSize(
-        this.corners, this.source.width, this.source.height, this.shapeTarget.value === "square", 1600
+        this.corners, this.source.width, this.source.height, this.shapeTarget.value === "square", this.reviewValue ? 2400 : 1600
       )
       const canvas = emptyCanvas(width, height)
       const context = canvas.getContext("2d")
@@ -195,7 +229,12 @@ export default class extends Controller {
   }
 
   useCrop() {
-    this.selectCrop("Cropped photo selected. Save the item to upload it.")
+    const selected = this.selectCrop("Cropped photo selected. Save the item to upload it.")
+    if (this.reviewValue && selected) {
+      this.resultTarget.classList.add("cover-input-result-selected")
+      this.useButtonTarget.hidden = true
+      this.adjustmentsTarget.open = false
+    }
   }
 
   selectCrop(message) {
@@ -206,6 +245,7 @@ export default class extends Controller {
       this.replaceFile(namedJpeg(this.crop, "cover-crop.jpg"))
       this.originalButtonTarget.hidden = false
       this.setSelectionStatus(message)
+      this.notifySelection()
       return true
     } catch {
       this.statusTarget.textContent = "The crop could not be selected. Try uploading the original photo."
@@ -214,6 +254,7 @@ export default class extends Controller {
   }
 
   async useOriginal() {
+    if (this.reviewValue) this.editCrop()
     const revision = this.revision
     const fileRevision = ++this.fileRevision
     const original = this.originalUsable
@@ -227,6 +268,7 @@ export default class extends Controller {
       this.originalButtonTarget.hidden = true
       this.setSelectionStatus(original ? "Original photo selected." : "Full photo selected as JPEG. Save the item to upload it.")
       this.invalidateCrop()
+      this.notifySelection()
     } catch {
       if (revision === this.revision && fileRevision === this.fileRevision) {
         this.statusTarget.textContent = "The full photo could not be selected."
@@ -246,6 +288,13 @@ export default class extends Controller {
   setSelectionStatus(message) {
     this.selectionStatus = message
     this.statusTarget.textContent = message
+  }
+
+  notifySelection() {
+    if (!this.reviewValue) return
+
+    const selected = this.fileTarget.files.length > 0
+    this.dispatch("selection", { detail: { selected, pending: !selected && !!this.originalFile } })
   }
 
   drawPhoto() {
@@ -282,8 +331,21 @@ export default class extends Controller {
     this.originalFile = null
     this.selectionStatus = ""
     this.editorTarget.hidden = true
+    this.originalButtonTarget.hidden = true
     this.originalButtonTarget.disabled = false
     this.invalidateCrop()
+  }
+
+  editCrop() {
+    this.invalidateCrop()
+    if (!this.reviewValue || !this.originalFile) return
+
+    this.fileRevision++
+    const selected = this.fileTarget.files.length > 0
+    this.fileTarget.value = ""
+    this.originalButtonTarget.hidden = false
+    this.setSelectionStatus("Review the crop or choose the original photo.")
+    if (selected) this.notifySelection()
   }
 
   invalidateCrop() {
